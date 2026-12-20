@@ -42,7 +42,10 @@ import { SpacingScale } from "./_parts/spacing-scale";
 import { Swatch } from "./_parts/swatch";
 import { TypeSpecimen } from "./_parts/type-specimen";
 
-export const metadata: Metadata = { title: "Design system · AdMuse" };
+/** Only titled in development, so the production 404 does not name the page. */
+export function generateMetadata(): Metadata {
+  return process.env.NODE_ENV === "development" ? { title: "Design system · AdMuse" } : {};
+}
 
 const ratios = [
   { value: "1:1", label: "1:1" },

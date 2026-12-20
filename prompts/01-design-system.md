@@ -1,6 +1,6 @@
 # 01 · Design system
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -184,7 +184,7 @@ Zero generations. No Cloudinary calls.
 - [x] 5. Crop the five placeholder photos into `public/design-system/`. (check: open each one)
 - [x] 6. The showcase page with the dev-only guard, `_parts`, all rows, and the states strip. (check: `npm run dev`, and the page renders at `/design-system`)
 - [x] 7. Compare loop. Screenshot at 1440 and 390, put them beside the board, list the differences, fix them, and repeat until only the differences noted below remain. (check: screenshots saved in the scratchpad and the differences list in Result)
-- [ ] 8. Production guard. (check: `npm run build && npm start`, then `curl -I /design-system` returns 404)
+- [x] 8. Production guard. (check: `npm run build && npm start`, then `curl -I /design-system` returns 404)
 
 ## Files
 
@@ -218,4 +218,28 @@ Zero generations. No Cloudinary calls.
 
 ## Result
 
+Shipped as planned: tokens in `app/globals.css`, 20 components in `components/ui/`, and `/design-system` returns 200 in dev and 404 in production. It was compared against the board at 1448 px (the board's own width, so 1:1), 1440 px and 390 px over three screenshot rounds.
+
+**How it differed from the plan, and why**
+
+- Tailwind's default palette, radii, shadows and text sizes are cleared with `--*: initial`, so a raw `bg-zinc-50` produces no CSS at all. That's stronger than the grep in the plan.
+- The focus ring is an `outline` (`focus-ring` utility), not `--shadow-focus`, so it doesn't fight the raised shadow on icon buttons.
+- Values changed during the compare loop: hero 88 → 82 px with line height 0.92, tagline tracking 0.32 → 0.24em, specimen line height 0.8, glow blur 18 → 10 px, and a new `--text-label-xs` (12 px) for the denser AI ENHANCED and GENERATED tags (`Tag size="sm"`).
+- `Panel` got an `inset` prop. A `className="md:px-5"` override can't reliably beat the built-in `md:px-6.5`, because two utilities fighting over one property resolve by stylesheet order, and there's no `tailwind-merge`.
+- Grid columns use `minmax(0, Nfr)`. A plain `fr` column grew to its content (the form panel was 340 px against the board's 316).
+- The spacing squares use the board's drawn sizes (18, 28, 40, 52 and 76 px), not 1.6×.
+- An extra "Tokens (not on the board)" panel shows the sampled tints, the mono face, radii and glow, instead of a third font row inside Typography.
+- The page title moved into `generateMetadata` behind the same guard, so the production 404 doesn't name the page.
+
+**Differences left on purpose**
+
+- Row 1 is about 34 px taller than the board. The board draws its "48 / Bold" H1 sample at roughly 34 px, and we render the true 48 px.
+- The hero title is about 20 px wider than the board's at the same height, since the board's rendering is slightly narrower than Chakra Petch.
+- Share Tech Mono is lighter than the board's tracked caps. It's the closest free match.
+- The barcode, glow streaks and hairlines are matched by eye. The photos are 1× crops and look soft on retina screens.
+
+**One prompt that would have done this in one pass:** "Build the attached design system board: Chakra Petch, Inter and Share Tech Mono; lucide-react; crop the photos from the image; redraw the logo as SVG; tokens only in @theme with Tailwind's defaults cleared; a dev-only /design-system page compared at 1448 and 390 px."
+
 ## What we learned
+
+A design system is only a source of truth if nothing else can exist. Clearing Tailwind's defaults turns "don't use raw colors" from a rule people remember into something the build enforces. And measuring the board as numbers (column fractions, sampled pixels, glyph widths) and comparing at the board's exact width took three rounds to converge. Eyeballing at a different width wouldn't have converged at all.
