@@ -1,26 +1,115 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * AdMuse design tokens. The single source of truth for color, type, radius,
+ * shadow and glow. Components use these through Tailwind utilities only.
+ * See prompts/01-design-system.md for where each value was measured.
+ */
+
+@theme {
+  /* Only our colors exist: Tailwind's default palette is removed. */
+  --color-*: initial;
+
+  /* Brand palette (printed on the design board) */
+  --color-cream: #faf6ed;
+  --color-ink: #0b0f1a;
+  --color-mint: #cdefe4;
+  --color-teal: #6ecfc0;
+  --color-yellow: #ffd45c;
+
+  /* Tints sampled from the board */
+  --color-paper: #fcf8f1;
+  --color-sand: #f0eee6;
+  --color-mint-soft: #ddf2e8;
+  --color-mint-wash: #e8f1e8;
+  --color-teal-deep: #1fb5a3;
+  --color-ink-muted: #3a3d45;
+  --color-ink-subtle: #6b6f78;
+  --color-line: #5f646c;
+  --color-line-soft: #9ea1a6;
+  --color-line-faint: #c9cac8;
+  --color-white: #ffffff;
+
+  /* Type scale */
+  --text-*: initial;
+  --text-hero: 88px;
+  --text-hero--line-height: 0.9;
+  --text-hero--letter-spacing: 0.01em;
+  --text-hero-sm: 56px;
+  --text-hero-sm--line-height: 0.92;
+  --text-hero-sm--letter-spacing: 0.01em;
+  --text-specimen: 136px;
+  --text-specimen--line-height: 1;
+  --text-h1: 48px;
+  --text-h1--line-height: 1.05;
+  --text-h2: 24px;
+  --text-h2--line-height: 1.15;
+  --text-wordmark: 28px;
+  --text-wordmark--line-height: 1;
+  --text-body: 16px;
+  --text-body--line-height: 1.5;
+  --text-sm: 14px;
+  --text-sm--line-height: 1.4;
+  --text-xs: 12px;
+  --text-xs--line-height: 1.35;
+  --text-label: 15px;
+  --text-label--line-height: 1;
+  --text-label--letter-spacing: 0.02em;
+  --text-label-sm: 14px;
+  --text-label-sm--line-height: 1;
+  --text-label-sm--letter-spacing: 0.02em;
+  --text-nav: 18px;
+  --text-nav--line-height: 1;
+  --text-nav--letter-spacing: 0.06em;
+  --text-code: 14px;
+  --text-code--line-height: 1.2;
+  --text-code--letter-spacing: 0.04em;
+  --text-tagline: 20px;
+  --text-tagline--line-height: 1;
+  --text-tagline--letter-spacing: 0.32em;
+  --text-tagline-sm: 13px;
+  --text-tagline-sm--line-height: 1.3;
+  --text-tagline-sm--letter-spacing: 0.2em;
+
+  /* Radii (rounded-full stays Tailwind's built-in pill) */
+  --radius-*: initial;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-2xl: 24px;
+
+  /* Shadows and glow */
+  --shadow-*: initial;
+  --shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.7);
+  --shadow-raised: 0 1px 2px rgb(11 15 26 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.8);
+  --shadow-glow: 0 0 32px 8px rgb(110 207 192 / 0.45);
+  --blur-glow: 18px;
 }
 
+/* Fonts come from next/font in app/layout.tsx. */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-chakra-petch), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-share-tech-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* The teal focus ring every interactive element uses. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--color-teal) 70%, transparent);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer base {
+  body {
+    background-color: var(--color-cream);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  ::selection {
+    background-color: var(--color-mint);
+  }
 }
