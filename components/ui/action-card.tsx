@@ -14,7 +14,7 @@ export function ActionCard({ icon: Icon, title, description, className, ...props
   return (
     <Link
       className={cn(
-        "focus-ring group flex items-center gap-4.5 rounded-lg border border-line p-3.5 pr-4 transition",
+        "focus-ring group flex items-center gap-4 rounded-lg border border-line py-6 pl-3.5 pr-3 transition",
         "hover:border-ink hover:bg-cream active:translate-y-px",
         className,
       )}
@@ -25,7 +25,7 @@ export function ActionCard({ icon: Icon, title, description, className, ...props
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-body font-semibold leading-tight">{title}</span>
-        <span className="text-xs text-ink-muted">{description}</span>
+        <span className="text-xs tracking-tight text-ink-muted">{description}</span>
       </span>
       <span className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line transition group-hover:bg-ink group-hover:text-cream">
         <ArrowRight aria-hidden className="size-4.5 transition group-hover:translate-x-0.5" strokeWidth={1.75} />

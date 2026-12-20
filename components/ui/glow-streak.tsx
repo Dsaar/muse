@@ -13,7 +13,7 @@ export function GlowStreak({ angle = -55, className }: GlowStreakProps) {
     <span
       aria-hidden
       className={cn(
-        "pointer-events-none absolute h-4.5 w-30 rounded-full bg-linear-to-r from-transparent via-teal to-transparent blur-glow",
+        "pointer-events-none absolute h-6 w-30 rounded-full bg-linear-to-r from-transparent via-teal to-transparent blur-glow",
         className,
       )}
       style={{ rotate: `${angle}deg` }}

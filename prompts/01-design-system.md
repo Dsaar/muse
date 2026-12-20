@@ -181,9 +181,9 @@ Zero generations. No Cloudinary calls.
 - [x] 2. Tokens. Rewrite `app/globals.css` with `@theme` holding every token above, cream body and ink text, and no dark mode. Load the three fonts in `app/layout.tsx`, set metadata to AdMuse, and replace the starter `app/page.tsx` with a token-only placeholder. (check: `npm run build`, and grep finds no hex outside `globals.css`)
 - [x] 3. Primitives: `cn`, `Button`, `ButtonLink`, `IconButton`, `Tag`, `ChoiceChips`, `TextField`, `PasswordField`, `Checkbox`, `Divider`. (check: typecheck, lint)
 - [x] 4. Containers and decoration: `Panel`, `ActionCard`, `ImageTile`, `SideNav`, `Avatar`, `Logo`, `CornerFrame`, `Barcode`, `GlowStreak`, `TealRule`, `AppHeader`. (check: typecheck, lint)
-- [ ] 5. Crop the five placeholder photos into `public/design-system/`. (check: open each one)
-- [ ] 6. The showcase page with the dev-only guard, `_parts`, all rows, and the states strip. (check: `npm run dev`, and the page renders at `/design-system`)
-- [ ] 7. Compare loop. Screenshot at 1440 and 390, put them beside the board, list the differences, fix them, and repeat until only the differences noted below remain. (check: screenshots saved in the scratchpad and the differences list in Result)
+- [x] 5. Crop the five placeholder photos into `public/design-system/`. (check: open each one)
+- [x] 6. The showcase page with the dev-only guard, `_parts`, all rows, and the states strip. (check: `npm run dev`, and the page renders at `/design-system`)
+- [x] 7. Compare loop. Screenshot at 1440 and 390, put them beside the board, list the differences, fix them, and repeat until only the differences noted below remain. (check: screenshots saved in the scratchpad and the differences list in Result)
 - [ ] 8. Production guard. (check: `npm run build && npm start`, then `curl -I /design-system` returns 404)
 
 ## Files

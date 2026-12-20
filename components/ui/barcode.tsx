@@ -33,7 +33,7 @@ export function Barcode({ seed = "admuse", bars = 34, vertical = false, digits, 
         {widths.map((width, index) => (
           <span
             key={index}
-            className="shrink-0 bg-ink-subtle"
+            className="shrink-0 bg-line-soft"
             style={vertical ? { height: width } : { width }}
           />
         ))}

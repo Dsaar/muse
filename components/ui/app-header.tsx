@@ -26,7 +26,7 @@ export function TopNavLink({ href, icon: Icon, active = false, children }: TopNa
 
 export function CreditsPill({ credits, className }: { credits: number; className?: string }) {
   return (
-    <span className={cn("inline-flex h-9 shrink-0 items-center gap-2.5 rounded-full bg-mint-wash px-4 font-mono text-nav uppercase", className)}>
+    <span className={cn("inline-flex h-9 shrink-0 items-center gap-2.5 rounded-full bg-mint-wash px-4 font-mono text-nav uppercase tracking-normal", className)}>
       <Zap aria-hidden className="size-5 text-teal" fill="currentColor" strokeWidth={1.5} />
       {credits}
       <span className="max-md:sr-only">credits</span>
@@ -77,16 +77,16 @@ export function AppHeader({ active, credits, user, unreadNotifications, classNam
     <header
       className={cn(
         "flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line bg-paper px-4 py-3 shadow-panel",
-        "md:h-18.5 md:flex-nowrap md:px-10 md:py-0",
+        "md:grid md:h-18.5 md:grid-cols-[4fr_auto_5fr] md:px-10 md:py-0",
         className,
       )}
     >
-      <Link href="/" aria-label="AdMuse home" className="focus-ring rounded-md">
+      <Link href="/" aria-label="AdMuse home" className="focus-ring justify-self-start rounded-md">
         <Logo className="max-md:hidden" />
         <Logo markOnly className="md:hidden" />
       </Link>
 
-      <nav aria-label="Main" className="order-last flex w-full gap-2 md:order-none md:w-auto md:flex-1 md:justify-center md:gap-15">
+      <nav aria-label="Main" className="order-last flex w-full gap-2 md:order-none md:w-auto md:gap-7">
         <TopNavLink href="/studio" icon={Box} active={active === "studio"}>
           Studio
         </TopNavLink>
@@ -95,7 +95,7 @@ export function AppHeader({ active, credits, user, unreadNotifications, classNam
         </TopNavLink>
       </nav>
 
-      <div className="ml-auto flex items-center gap-3 md:ml-0 md:gap-8">
+      <div className="ml-auto flex items-center gap-3 md:ml-0 md:justify-self-end md:gap-8">
         <CreditsPill credits={credits} />
         <NotificationButton unread={unreadNotifications} />
         <AvatarButton src={user.avatar} name={user.name} />

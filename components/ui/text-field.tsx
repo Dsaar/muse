@@ -37,7 +37,7 @@ export function TextField({ label, icon: Icon, message, invalid, trailing, class
           disabled={disabled}
           aria-invalid={invalid || undefined}
           aria-describedby={message ? messageId : undefined}
-          className="h-full min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-subtle"
+          className="h-full min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-subtle [&[type=password]]:text-body [&[type=password]]:tracking-widest"
           {...props}
         />
         {trailing}

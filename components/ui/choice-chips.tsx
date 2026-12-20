@@ -41,7 +41,7 @@ export function ChoiceChips({ options, label, value, defaultValue, onValueChange
   }
 
   return (
-    <div role="radiogroup" aria-label={label} className={cn("flex flex-wrap gap-5", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("flex flex-wrap gap-4.5", className)}>
       {options.map((option, index) => {
         const isSelected = option.value === selected;
         return (
@@ -58,7 +58,7 @@ export function ChoiceChips({ options, label, value, defaultValue, onValueChange
             onClick={() => choose(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "focus-ring h-7.5 w-19 cursor-pointer rounded-full font-display text-label-sm font-medium text-ink transition",
+              "focus-ring h-7.5 w-18.5 cursor-pointer rounded-full font-display text-label-sm font-medium text-ink transition",
               "disabled:pointer-events-none disabled:opacity-50",
               isSelected ? "bg-mint" : "border border-line-faint hover:border-line-soft hover:bg-paper",
             )}

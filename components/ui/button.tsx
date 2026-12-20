@@ -16,7 +16,7 @@ export function buttonClasses(variant: ButtonVariant = "secondary", className?: 
   return cn(
     "focus-ring inline-flex h-9.5 cursor-pointer select-none items-center justify-center gap-3 rounded-full px-5",
     "font-display text-label font-medium uppercase transition active:translate-y-px",
-    "disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50",
+    "disabled:pointer-events-none disabled:not-aria-busy:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-busy:cursor-wait",
     variants[variant],
     className,
   );
