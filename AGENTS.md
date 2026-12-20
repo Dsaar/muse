@@ -17,7 +17,7 @@ This file is the project's memory and holds every decision that is still true. E
 
 ## Brand
 
-- Look. Cream backgrounds, ink type, and yellow only for the main action. Once the design system exists, its tokens are the source of truth.
+- Look. Cream backgrounds, ink type, and yellow only for the main action. The tokens in `app/globals.css` are the source of truth, and Tailwind's default colors, radii, shadows and text sizes are cleared so only ours exist. Fonts are Chakra Petch (display), Inter (body) and Share Tech Mono (tracked labels). See every component at `/design-system` (dev only, plan 01).
 - Voice. Short, plain and confident. Never invent testimonials, logos or usage numbers.
 
 ## Commands
@@ -26,7 +26,7 @@ This file is the project's memory and holds every decision that is still true. E
 nvm use                                # Node 24 (.nvmrc), because Prisma 8 wants Node 22.18, 24.11 or 26
 npm run dev                            # starts the app on localhost port 3000
 npm run lint
-npm run typecheck                      # tsc --noEmit (add the script if missing)
+npm run typecheck                      # tsc --noEmit
 npm run build
 npx prisma contract emit               # after any change to the contract
 npx prisma migration plan --name <what>   # plan a migration from the contract, then commit it
@@ -64,6 +64,7 @@ Each kind of data has one source of truth. Ask before moving a responsibility.
 - **Jobs.** `lib/jobs/` claims, starts, completes, fails and sweeps, and once billing is built it also reserves (the message first, then a conditional charge). The `Generation` table is the queue and the ledger. Jobs run in `after()` once the transaction commits and check Cloudinary every 2 s, and the studio polls a narrow route per message every 2 s.
 - **Actions.** `lib/actions/` maps each pill to its provider call and credit cost.
 - **UI.** Primitives are in `components/ui/` and tokens are in `app/globals.css` (`@theme`). No raw colors, fonts or radii anywhere else.
+- **Component variants.** Change padding or a variant through a prop (like `Panel inset`), never with a className that fights a built-in utility, because there's no `tailwind-merge` and stylesheet order decides the winner.
 
 ## Design invariants
 
@@ -128,6 +129,8 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 - **Clerk theming.** Variables on `ClerkProvider` point at tokens (`var(--color-ink)`). Put `elements` classes on each component, because on the provider they leak into the profile modal. Clerk caps inputs at 36 px, so add `max-h-none`. The Clerk CLI writes keys to `.env.local`, so move them to `.env`.
 - **Layout data after an action.** Call `refresh()` (from `next/cache`) before `redirect()`, or the header's usage pill keeps its old number.
 - **Stale dev CSS.** Turbopack's dev cache can serve an old `globals.css`. Delete `.next/dev` and restart `npm run dev`.
+- **Grid columns.** A plain `fr` column grows to fit its content, so use `minmax(0,Nfr)` for measured layouts.
+- **Design system page.** `/design-system` calls `notFound()` outside development and has no `requireUserId()`. When `proxy.ts` lands, allow it in dev.
 
 ## How we build features
 
