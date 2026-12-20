@@ -179,7 +179,7 @@ Zero generations. No Cloudinary calls.
 
 - [x] 1. Install `lucide-react@1.94.0` (exact) and add the `typecheck` script. (check: `npm ls lucide-react`, `npm run typecheck`)
 - [x] 2. Tokens. Rewrite `app/globals.css` with `@theme` holding every token above, cream body and ink text, and no dark mode. Load the three fonts in `app/layout.tsx`, set metadata to AdMuse, and replace the starter `app/page.tsx` with a token-only placeholder. (check: `npm run build`, and grep finds no hex outside `globals.css`)
-- [ ] 3. Primitives: `cn`, `Button`, `ButtonLink`, `IconButton`, `Tag`, `ChoiceChips`, `TextField`, `PasswordField`, `Checkbox`, `Divider`. (check: typecheck, lint)
+- [x] 3. Primitives: `cn`, `Button`, `ButtonLink`, `IconButton`, `Tag`, `ChoiceChips`, `TextField`, `PasswordField`, `Checkbox`, `Divider`. (check: typecheck, lint)
 - [ ] 4. Containers and decoration: `Panel`, `ActionCard`, `ImageTile`, `SideNav`, `Avatar`, `Logo`, `CornerFrame`, `Barcode`, `GlowStreak`, `TealRule`, `AppHeader`. (check: typecheck, lint)
 - [ ] 5. Crop the five placeholder photos into `public/design-system/`. (check: open each one)
 - [ ] 6. The showcase page with the dev-only guard, `_parts`, all rows, and the states strip. (check: `npm run dev`, and the page renders at `/design-system`)
