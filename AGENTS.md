@@ -50,16 +50,16 @@ Never assume a version. Read `package.json` and `npm ls`, then the docs for thos
 - **Clerk.** Use the Clerk skills (`clerk`, `clerk-setup`, `clerk-nextjs-patterns`, `clerk-billing`) and the Clerk MCP.
 - **Cloudinary.** Use the Cloudinary plugin's MCP servers and skills (`cloudinary-docs`, `cloudinary-transformations`, `cloudinary-upload`, `cloudinary-next`). For Image Generation read the API reference at https://cloudinary.com/documentation/image_generation_api_reference
 - **Prisma and Postgres.** Prisma ORM 8, which is a release candidate. Pin one exact version, because Prisma promises no compatibility between release candidates. Never write version 7 code from memory (`PrismaClient`, `schema.prisma`, `prisma migrate`). Use the Prisma 8 docs, the `prisma-orm-setup` skill, the Prisma MCP, and the PostgreSQL docs for constraints, transactions and locking.
-- **Browser.** Use the Playwright MCP for screenshots.
+- **Browser.** Use the Playwright MCP for screenshots. Without it, `npx -y playwright@1.65.1` matches the locally cached browsers.
 - When a skill and the installed package disagree, trust the package source.
 
 ## Who owns what
 
 Each kind of data has one source of truth. Ask before moving a responsibility.
 
-- **Identity.** Clerk owns it, with the themed `<SignIn />` and `<SignUp />`. `proxy.ts` is the optimistic gate with an allow list (`/sign-in`, `/sign-up`, `/pricing`). `requireUserId()` in `lib/auth.ts` is the real check, and it goes on the first line of every page, layout, route handler and server action. A thin `User` row (its id is the Clerk user id) is inserted with the first write, for foreign keys. Never copy email, name or plan.
+- **Identity.** Clerk owns it, with the themed `<SignIn />` and `<SignUp />`. `proxy.ts` is the optimistic gate with an allow list (`/sign-in`, `/sign-up`, `/pricing`). `requireUserId()` in `lib/auth.ts` is the real check. It goes on the first line of every route handler and server action, and of the async component inside `<Suspense>` in pages and layouts, because Cache Components needs session reads there. A thin `User` row (its id is the Clerk user id) is inserted with the first write, for foreign keys. Never copy email, name or plan.
 - **Plans.** Clerk Billing owns them. The plans are `free` and `pro`, and the Pro features are `four_variations`, `hd_download` and `full_history`. `lib/entitlements.ts` is the only code that knows plan keys, and it turns `has()` into numbers from `lib/plans.ts`. Everything else asks for entitlements.
-- **Data.** Postgres through Prisma 8, and not MongoDB, because the data is relational and credits need transactions, foreign keys and check constraints. The contract is `prisma/contract.prisma` and migrations are in `migrations/` (committed, and never edited once applied). There is one client, in `prisma/db.ts`. Queries live in `lib/data/`, and every function takes `userId`. The agreed model is `docs/data-model.md`. Change it only with the user, and with a migration.
+- **Data.** Postgres through Prisma 8, and not MongoDB, because the data is relational and credits need transactions, foreign keys and check constraints. The contract is `prisma/contract.prisma` and migrations are in `migrations/` (committed, and never edited once applied). There is one client, in `prisma/db.ts`. Queries live in `lib/data/`, and every function takes `userId`. Until the database plan, `lib/data/studio.ts` reads a read-only sample in `lib/data/sample/`, and nothing else imports it (plan 02). The agreed model is `docs/data-model.md`. Change it only with the user, and with a migration.
 - **Images.** Cloudinary makes and stores every pixel. All calls are in `lib/cloudinary/`, and jobs only call its start, check and find. There is no fake image provider.
 - **Jobs.** `lib/jobs/` claims, starts, completes, fails and sweeps, and once billing is built it also reserves (the message first, then a conditional charge). The `Generation` table is the queue and the ledger. Jobs run in `after()` once the transaction commits and check Cloudinary every 2 s, and the studio polls a narrow route per message every 2 s.
 - **Actions.** `lib/actions/` maps each pill to its provider call and credit cost.
@@ -118,7 +118,9 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 - **Prisma errors.** There are no P2002 style codes. A unique violation has `error.sqlState` 23505. Foreign key (23503) and check (23514) are Postgres's own codes, so confirm they arrive the same way.
 - **Seed and Studio.** Prisma 8 has no seed command and no Studio. Seed with a plain script that imports `db`, and browse data with Prisma 7's Studio from outside the project.
 - **Prisma Postgres URLs.** Use `postgres://…`. The `prisma+postgres://accelerate…` URLs are retired on 1 Dec 2026. A database from `npx create-db` is deleted after 24 hours unless you claim it.
-- **Cache Components and the clock.** Call `connection()` (from `next/server`) before `new Date()` or `randomUUID()` in a server render, inside a Suspense boundary.
+- **Cache Components and the clock.** Call `await io()` (from `next/cache`) before `new Date()`, `Math.random()` or `randomUUID()` in server code, inside a Suspense boundary. Reading cookies first isn't enough, because with partial prefetching they resolve during runtime prerendering.
+- **Not found under streaming.** A page's `notFound()` inside Suspense keeps status 200 and adds `noindex`, so missing and not yours still look the same. Route handlers return the real 404.
+- **Route types.** If `tsc` rejects a new route in `PageProps` or `LayoutProps`, run `npx next typegen`, because the dev server may not have regenerated them.
 - **Image Generation.** It uses `image_to_image`, `"async": true`, one image per request, takes 20 to 40 s, and refers to the photo by its `asset_id`. It ignores the preset's `type`, so results land as public `upload` and the job renames them to `authenticated`. A repeat start to the same public id bills again. A key without upload permission returns a temporary image, which counts as a failure. A 403 "no active subscription" means the add on was never activated.
 - **Double billing.** An eager AI edit must match the delivered URL exactly, and saving results as new assets avoids this. `f_auto` and widths run the AI again on AI URLs.
 - **Silent failures.** A failed AI transformation that runs on request only shows in `X-Cld-Error`. Give up after 90 s and refund.
@@ -164,7 +166,7 @@ End every code change with these headings, and leave out the empty ones.
 
 - `npm run lint`, `npm run typecheck` and `npm run build` pass.
 - Schema changes come with a committed migration, and `npx prisma migration status` is clean.
-- Data pages handle loading, empty and error states, and the UI matches its design at 1440 px and 390 px.
+- Data pages handle loading, empty and error states, and the UI matches its design at 1440 px and 390 px, with no overflow at 1024 px (where `lg` starts).
 - Every new entry point checks session, input and ownership, and every paid path refunds on failure.
 
 <!-- BEGIN:nextjs-agent-upgrade -->
