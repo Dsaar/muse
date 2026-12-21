@@ -57,7 +57,7 @@ export function Composer({ mode, usage, variations, hasSelection = false, onResi
             <Button size="snug" icon={Pencil} disabled title={notConnected}>
               Edit
             </Button>
-            <Button size="snug" icon={Crop} onClick={onResize} disabled={!hasSelection}>
+            <Button size="snug" icon={Crop} onClick={onResize} disabled={!hasSelection} className="max-md:hidden">
               Resize
             </Button>
             <ButtonLink href="/studio" size="snug" icon={Plus} className="max-md:hidden">

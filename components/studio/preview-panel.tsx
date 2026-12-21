@@ -129,7 +129,7 @@ export function PreviewPanel({
           />
         ) : null}
 
-        <div className="flex gap-3 md:gap-4">
+        <div className="flex flex-wrap gap-3 md:flex-nowrap md:gap-4">
           <Button size="snug" icon={Pencil} disabled title={notConnected} className="grow">
             Edit
           </Button>

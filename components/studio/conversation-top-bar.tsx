@@ -6,15 +6,13 @@ import { RecentChatsSheet } from "./recent-chats-sheet";
 /** The conversation's top row: the recent chats button below 1280 px, the product tag, and the sample data label. */
 export function ConversationTopBar({ sample }: { sample: boolean }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3 max-md:pr-6">
       <RecentChatsSheet className="xl:hidden" />
       <Tag tone="wash" icon={Zap}>
         AI product ad generator
       </Tag>
       {sample ? (
-        <Tag size="sm" className="max-md:order-last">
-          Sample data
-        </Tag>
+        <Tag size="sm">Sample data</Tag>
       ) : null}
       <ButtonLink href="/studio" size="sm" icon={Plus} className="ml-auto md:hidden">
         New
