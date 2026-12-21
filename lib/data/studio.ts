@@ -6,6 +6,7 @@
  * bodies against Postgres and keeps the signatures, so nothing else changes.
  * Not yours and not found look the same: null.
  */
+import { io } from "next/cache";
 import { planLimits } from "@/lib/plans";
 import { BROKEN_CHAT_ID, sampleChats, type SampleChat } from "./sample/fixtures";
 import type { Asset, Chat, ChatSummary, Format, MessageStatus, Usage } from "./types";
@@ -13,10 +14,14 @@ import type { Asset, Chat, ChatSummary, Format, MessageStatus, Usage } from "./t
 /** Where the data comes from, so the UI can label sample data honestly. */
 export const dataSource: "sample" | "database" = "sample";
 
-// Callers have already awaited requireUserId(), which reads the request, so the
-// clock is safe to read here under Cache Components.
-function chatsOwnedBy(userId: string): SampleChat[] {
-  return sampleChats(new Date()).filter((chat) => chat.ownerId === userId);
+/** The sample is built relative to now. io() keeps the clock read out of any prerender. */
+async function now(): Promise<Date> {
+  await io();
+  return new Date();
+}
+
+async function chatsOwnedBy(userId: string): Promise<SampleChat[]> {
+  return sampleChats(await now()).filter((chat) => chat.ownerId === userId);
 }
 
 function strip({ ownerId, ...chat }: SampleChat): Chat {
@@ -26,7 +31,7 @@ function strip({ ownerId, ...chat }: SampleChat): Chat {
 
 /** The user's chats, newest first. */
 export async function listChats(userId: string): Promise<ChatSummary[]> {
-  return chatsOwnedBy(userId)
+  return (await chatsOwnedBy(userId))
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
     .map(({ id, title, thumb, updatedAt }) => ({ id, title, thumb, updatedAt }));
 }
@@ -34,21 +39,21 @@ export async function listChats(userId: string): Promise<ChatSummary[]> {
 /** One chat with its messages, or null when it doesn't exist or isn't the user's. */
 export async function getChat(userId: string, chatId: string): Promise<Chat | null> {
   if (chatId === BROKEN_CHAT_ID) throw new Error("The sample data layer failed to read this chat.");
-  const chat = chatsOwnedBy(userId).find((c) => c.id === chatId);
+  const chat = (await chatsOwnedBy(userId)).find((c) => c.id === chatId);
   return chat ? strip(chat) : null;
 }
 
 /** The statuses of one message's generations, for polling. */
 export async function getMessageStatus(userId: string, messageId: string): Promise<MessageStatus | null> {
-  for (const chat of chatsOwnedBy(userId)) {
+  for (const chat of await chatsOwnedBy(userId)) {
     const message = chat.messages.find((m) => m.id === messageId);
     if (message) return { id: message.id, generations: message.generations.map(({ id, status }) => ({ id, status })) };
   }
   return null;
 }
 
-function findAsset(userId: string, assetId: string): Asset | null {
-  for (const chat of chatsOwnedBy(userId))
+async function findAsset(userId: string, assetId: string): Promise<Asset | null> {
+  for (const chat of await chatsOwnedBy(userId))
     for (const message of chat.messages)
       for (const generation of message.generations) if (generation.asset?.id === assetId) return generation.asset;
   return null;
@@ -60,7 +65,7 @@ function findAsset(userId: string, assetId: string): Asset | null {
  * Sample: the original file, uncropped.
  */
 export async function getDownloadUrl(userId: string, assetId: string, format: Format): Promise<string | null> {
-  const asset = findAsset(userId, assetId);
+  const asset = await findAsset(userId, assetId);
   if (!asset) return null;
   if (format === "16:9") return asset.fill169?.src ?? null;
   return asset.full.src;
@@ -68,9 +73,9 @@ export async function getDownloadUrl(userId: string, assetId: string, format: Fo
 
 /** Generations used this UTC month: every one that didn't fail, since failures are refunded. */
 export async function getUsage(userId: string): Promise<Usage> {
-  const now = new Date();
-  const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1);
-  const used = chatsOwnedBy(userId)
+  const today = await now();
+  const monthStart = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1);
+  const used = (await chatsOwnedBy(userId))
     .flatMap((chat) => chat.messages)
     .filter((message) => message.createdAt.getTime() >= monthStart)
     .flatMap((message) => message.generations)

@@ -1,0 +1,36 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { ChatSidebar } from "@/components/studio/chat-sidebar";
+import { ChatsProvider } from "@/components/studio/chats-context";
+import { HeaderSkeleton } from "@/components/studio/skeletons";
+import { StudioHeader } from "@/components/studio/studio-header";
+import { requireUserId } from "@/lib/auth";
+import { listChats } from "@/lib/data/studio";
+
+export const metadata: Metadata = { title: "Studio · AdMuse" };
+
+/**
+ * The studio frame: header, then the chat list beside the page's two columns.
+ * At 1280 px and up it's three columns, viewport tall, each scrolling inside.
+ * From 768 px it's two (the list moves into a sheet), and below that one column
+ * that scrolls as a page.
+ */
+export default function StudioLayout({ children }: LayoutProps<"/studio">) {
+  // Started here, read once, shared by the sidebar and the phone sheet. Not awaited,
+  // so the frame renders at once and only the list waits, behind its <Suspense>.
+  const chats = requireUserId().then(listChats);
+
+  return (
+    <ChatsProvider chats={chats}>
+      <div className="flex min-h-dvh flex-col gap-4 p-4 md:h-dvh md:gap-8.5 md:px-6 md:pb-7 md:pt-5">
+        <Suspense fallback={<HeaderSkeleton />}>
+          <StudioHeader />
+        </Suspense>
+        <main className="grid gap-4 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,575fr)_minmax(0,489fr)] xl:grid-cols-[minmax(0,309fr)_minmax(0,575fr)_minmax(0,489fr)]">
+          <ChatSidebar />
+          {children}
+        </main>
+      </div>
+    </ChatsProvider>
+  );
+}

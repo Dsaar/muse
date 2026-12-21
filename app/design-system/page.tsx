@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import {
   Box,
   Download,
+  Ellipsis,
   Heart,
   House,
   Image as ImageIcon,
@@ -266,7 +267,11 @@ export default function DesignSystemPage() {
                 Large
               </Button>
             </div>
-            <DialogDemo />
+            <div className="flex items-center gap-3">
+              <IconButton tone="bare" icon={Ellipsis} label="Chat options" />
+              <IconButton tone="bare" icon={Ellipsis} label="Chat options, disabled" disabled />
+              <DialogDemo />
+            </div>
           </div>
           <div className="grid grid-cols-3 content-start gap-3">
             <ImageTile src={perfume} aspect="square" alt="Placeholder: a perfume bottle, square" />

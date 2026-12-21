@@ -21,9 +21,15 @@ const sizes: Record<ButtonSize, string> = {
   lg: "h-12 gap-3 px-6 text-label",
 };
 
-export function buttonClasses(variant: ButtonVariant = "secondary", className?: string, size: ButtonSize = "md") {
+export type ButtonAlign = "center" | "start";
+
+type ButtonLook = { variant?: ButtonVariant; size?: ButtonSize; align?: ButtonAlign };
+
+/** The button look, for elements that aren't a Button, like a download link. */
+export function buttonClasses({ variant = "secondary", size = "md", align = "center" }: ButtonLook = {}, className?: string) {
   return cn(
-    "focus-ring inline-flex cursor-pointer select-none items-center justify-center rounded-full",
+    "focus-ring inline-flex cursor-pointer select-none items-center rounded-full",
+    align === "center" ? "justify-center" : "justify-start",
     "font-display font-medium uppercase transition active:translate-y-px",
     "disabled:pointer-events-none disabled:not-aria-busy:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-busy:cursor-wait",
     sizes[size],
@@ -59,11 +65,12 @@ function ButtonContent({ icon: Icon, iconFilled, loading, children }: ContentPro
 }
 
 type ButtonProps = ComponentProps<"button"> &
-  Omit<ContentProps, "children"> & { variant?: ButtonVariant; size?: ButtonSize };
+  Omit<ContentProps, "children"> & ButtonLook;
 
 export function Button({
   variant = "secondary",
   size = "md",
+  align = "center",
   icon,
   iconFilled,
   loading = false,
@@ -78,7 +85,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={buttonClasses(variant, className, size)}
+      className={buttonClasses({ variant, size, align }, className)}
       {...props}
     >
       <ButtonContent icon={icon} iconFilled={iconFilled} loading={loading}>
@@ -89,11 +96,11 @@ export function Button({
 }
 
 type ButtonLinkProps = ComponentProps<typeof Link> &
-  Omit<ContentProps, "loading" | "children"> & { variant?: ButtonVariant; size?: ButtonSize; children: React.ReactNode };
+  Omit<ContentProps, "loading" | "children"> & ButtonLook & { children: React.ReactNode };
 
-export function ButtonLink({ variant = "secondary", size = "md", icon, iconFilled, className, children, ...props }: ButtonLinkProps) {
+export function ButtonLink({ variant = "secondary", size = "md", align = "center", icon, iconFilled, className, children, ...props }: ButtonLinkProps) {
   return (
-    <Link className={buttonClasses(variant, className, size)} {...props}>
+    <Link className={buttonClasses({ variant, size, align }, className)} {...props}>
       <ButtonContent icon={icon} iconFilled={iconFilled}>
         {children}
       </ButtonContent>
