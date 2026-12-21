@@ -14,8 +14,10 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  User,
   Zap,
 } from "lucide-react";
+import { Avatar } from "@/components/ui/avatar";
 import { ActionCard } from "@/components/ui/action-card";
 import { AppHeader } from "@/components/ui/app-header";
 import { Barcode } from "@/components/ui/barcode";
@@ -24,18 +26,23 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { Divider } from "@/components/ui/divider";
+import { Dropzone } from "@/components/ui/dropzone";
 import { IconButton } from "@/components/ui/icon-button";
 import { ImageTile } from "@/components/ui/image-tile";
+import { LogoMark } from "@/components/ui/logo";
 import { Panel } from "@/components/ui/panel";
 import { PasswordField } from "@/components/ui/password-field";
+import { PromptField } from "@/components/ui/prompt-field";
 import { SideNav, SideNavButton, SideNavLink } from "@/components/ui/side-nav";
 import { Tag } from "@/components/ui/tag";
 import { TextField } from "@/components/ui/text-field";
+import { productPhotoHint, productPhotoRule } from "@/lib/studio/rules";
 // placeholders: cropped from design board
 import avatar from "@/public/design-system/avatar.jpg";
 import lily from "@/public/design-system/lily.jpg";
 import perfume from "@/public/design-system/perfume.jpg";
 import silk from "@/public/design-system/silk.jpg";
+import { DialogDemo } from "./_parts/dialog-demo";
 import { ExtraTokens } from "./_parts/extra-tokens";
 import { Hero } from "./_parts/hero";
 import { SpacingScale } from "./_parts/spacing-scale";
@@ -227,6 +234,46 @@ export default function DesignSystemPage() {
               Disabled
             </SideNavButton>
           </SideNav>
+        </div>
+      </Panel>
+
+      <Panel title="Studio pieces" suffix="(plan 02)">
+        <div className="grid gap-6 md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)_minmax(0,4fr)]">
+          <Panel label="Untitled panel with a corner frame" inset="frame" className="h-full">
+            <CornerFrame corners={["tr", "bl", "br"]} className="flex h-full flex-col gap-4 p-4 md:p-5">
+              <Tag tone="wash" icon={Zap} className="self-start">
+                AI product ad generator
+              </Tag>
+              <div className="flex items-center gap-3">
+                <Avatar icon={User} alt="You" className="size-10" />
+                <Avatar tone="paper" alt="AdMuse" className="size-10">
+                  <LogoMark size="sm" />
+                </Avatar>
+              </div>
+              <PromptField label="Prompt" placeholder="Describe your next edit…" />
+              <PromptField label="Prompt, disabled" placeholder="Disabled" disabled />
+            </CornerFrame>
+          </Panel>
+          <div className="flex flex-col gap-4">
+            <Dropzone title="Drop a product photo" hint={productPhotoHint} rule={productPhotoRule} />
+            <Dropzone title="Drop a product photo" hint="Disabled" rule={productPhotoRule} disabled />
+            <div className="flex flex-wrap items-center gap-3">
+              <Button size="sm" icon={Upload}>
+                Small
+              </Button>
+              <Button>Medium</Button>
+              <Button variant="ghost" size="lg" icon={Plus}>
+                Large
+              </Button>
+            </div>
+            <DialogDemo />
+          </div>
+          <div className="grid grid-cols-3 content-start gap-3">
+            <ImageTile src={perfume} aspect="square" alt="Placeholder: a perfume bottle, square" />
+            <ImageTile src={perfume} aspect="9/10" alt="Placeholder: a perfume bottle, 9 by 10" />
+            <ImageTile src={perfume} aspect="4/5" alt="Placeholder: a perfume bottle, 4 by 5" />
+            <ImageTile src={perfume} aspect="16/9" alt="Placeholder: a perfume bottle, 16 by 9" className="col-span-3" />
+          </div>
         </div>
       </Panel>
 
