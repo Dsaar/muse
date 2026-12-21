@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { cn } from "./cn";
 
 export type ButtonVariant = "primary" | "action" | "secondary" | "ghost";
-export type ButtonSize = "sm" | "md" | "lg";
+export type ButtonSize = "sm" | "md" | "snug" | "lg";
 
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-ink text-cream hover:bg-ink-muted",
@@ -17,6 +17,8 @@ const sizes: Record<ButtonSize, string> = {
   /** Small, for actions inside a tile, like Retry. */
   sm: "h-8 gap-2 px-3.5 text-label-xs",
   md: "h-9.5 gap-3 px-5 text-label",
+  /** Tighter sides, for a row of several actions, like under the studio's composer. */
+  snug: "h-10 gap-2.5 px-4 text-label",
   /** Tall, for the full-width New chat button. */
   lg: "h-12 gap-3 px-6 text-label",
 };
@@ -28,7 +30,7 @@ type ButtonLook = { variant?: ButtonVariant; size?: ButtonSize; align?: ButtonAl
 /** The button look, for elements that aren't a Button, like a download link. */
 export function buttonClasses({ variant = "secondary", size = "md", align = "center" }: ButtonLook = {}, className?: string) {
   return cn(
-    "focus-ring inline-flex cursor-pointer select-none items-center rounded-full",
+    "focus-ring inline-flex shrink-0 cursor-pointer select-none items-center whitespace-nowrap rounded-full",
     align === "center" ? "justify-center" : "justify-start",
     "font-display font-medium uppercase transition active:translate-y-px",
     "disabled:pointer-events-none disabled:not-aria-busy:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 aria-busy:cursor-wait",

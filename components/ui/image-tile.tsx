@@ -12,6 +12,12 @@ const aspects = {
 
 export type ImageTileAspect = keyof typeof aspects;
 
+const radii = {
+  lg: "rounded-lg",
+  /** For the large preview. */
+  xl: "rounded-xl",
+};
+
 type ImageTileProps = {
   src: StaticImageData | string;
   alt: string;
@@ -20,13 +26,14 @@ type ImageTileProps = {
   aspect?: ImageTileAspect;
   /** Load first, for the largest image on screen. */
   preload?: boolean;
+  radius?: keyof typeof radii;
   className?: string;
 };
 
 /** A rounded photo that covers its box. Give the box a size, or an aspect and a width. */
-export function ImageTile({ src, alt, sizes = "(max-width: 768px) 33vw, 140px", aspect = "fill", preload, className }: ImageTileProps) {
+export function ImageTile({ src, alt, sizes = "(max-width: 768px) 33vw, 140px", aspect = "fill", preload, radius = "lg", className }: ImageTileProps) {
   return (
-    <div className={cn("relative overflow-hidden rounded-lg bg-sand", aspects[aspect], className)}>
+    <div className={cn("relative overflow-hidden bg-sand", radii[radius], aspects[aspect], className)}>
       <Image src={src} alt={alt} fill sizes={sizes} preload={preload} className="object-cover" />
     </div>
   );

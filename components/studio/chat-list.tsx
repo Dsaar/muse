@@ -29,7 +29,7 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
               aria-current={active ? "page" : undefined}
               onClick={onNavigate}
               className={cn(
-                "focus-ring -mx-2.5 flex items-center gap-3.5 rounded-lg py-1.75 pl-2.5 pr-12 transition-colors",
+                "focus-ring -mx-2.5 flex items-center gap-3 rounded-lg py-1.75 pl-2.5 pr-10 transition-colors",
                 active ? "bg-mint" : "hover:bg-mint-soft",
               )}
             >

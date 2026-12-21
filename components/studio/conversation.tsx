@@ -1,0 +1,103 @@
+"use client";
+
+import { useLayoutEffect, useRef } from "react";
+import { cn } from "@/components/ui/cn";
+import { CornerFrame } from "@/components/ui/corner-frame";
+import { Panel } from "@/components/ui/panel";
+import { Tag } from "@/components/ui/tag";
+import { assistantLine } from "@/lib/studio/assistant-line";
+import type { Message, Usage } from "@/lib/data/types";
+import { Composer } from "./composer";
+import { ConversationTopBar } from "./conversation-top-bar";
+import { MessageBubble } from "./message-bubble";
+import { useMessageStatus } from "./use-message-status";
+import { VariationTile } from "./variation-tile";
+
+/** When the assistant last spoke about a message: its newest finished generation, or when it was sent. */
+function replyTime(message: Message): Date {
+  const finished = message.generations.flatMap((g) => (g.finishedAt ? [g.finishedAt.getTime()] : []));
+  return new Date(Math.max(message.createdAt.getTime(), ...finished));
+}
+
+type TurnProps = { message: Message; selectedId: string | null; onSelect: (assetId: string) => void };
+
+/** One prompt and the assistant's answer with its variations. Polls while any of them is in flight. */
+function Turn({ message, selectedId, onSelect }: TurnProps) {
+  const statuses = message.generations.map((g) => g.status);
+  useMessageStatus(message.id, statuses);
+
+  return (
+    <li className="flex flex-col gap-6 md:gap-8">
+      <MessageBubble from="user" time={message.createdAt}>
+        {message.kind === "edit" ? (
+          <Tag size="sm" className="mb-1 mr-2">
+            Edit
+          </Tag>
+        ) : null}
+        {message.prompt}
+      </MessageBubble>
+      <div className="flex flex-col gap-5">
+        <MessageBubble from="assistant" time={replyTime(message)}>
+          <span aria-live="polite">{assistantLine(message.kind, statuses)}</span>
+        </MessageBubble>
+        <ul
+          aria-label="Variations"
+          className={cn(
+            "grid max-w-120 gap-3 md:ml-9.5 md:gap-4",
+            message.generations.length > 3 ? "grid-cols-4" : "grid-cols-3",
+          )}
+        >
+          {message.generations.map((generation, index) => (
+            <li key={generation.id}>
+              <VariationTile
+                status={generation.status}
+                asset={generation.asset}
+                label={`Variation ${index + 1}`}
+                selected={generation.asset !== null && generation.asset.id === selectedId}
+                onSelect={generation.asset ? () => onSelect(generation.asset!.id) : undefined}
+                sizes="(max-width: 768px) 30vw, 150px"
+              />
+            </li>
+          ))}
+        </ul>
+      </div>
+    </li>
+  );
+}
+
+type ConversationProps = {
+  messages: Message[];
+  usage: Usage;
+  sample: boolean;
+  selectedId: string | null;
+  onSelect: (assetId: string) => void;
+  onResize: () => void;
+};
+
+/** The middle column: top bar, the messages (scrolling inside the panel from 768 px), and the composer. */
+export function Conversation({ messages, usage, sample, selectedId, onSelect, onResize }: ConversationProps) {
+  const scrollRef = useRef<HTMLOListElement>(null);
+
+  // Open at the newest message, like any chat.
+  useLayoutEffect(() => {
+    const list = scrollRef.current;
+    if (list) list.scrollTop = list.scrollHeight;
+  }, []);
+
+  const lastGenerate = messages.findLast((m) => m.kind === "generate");
+  const variations = Math.min(lastGenerate?.generations.length ?? 3, usage.maxVariations);
+
+  return (
+    <Panel label="Conversation" inset="frame" className="md:min-h-0">
+      <CornerFrame corners={["tr", "bl", "br"]} className="flex h-full flex-col gap-4 pb-5 pt-0.5 md:gap-5 md:px-0.5 md:pb-7">
+        <ConversationTopBar sample={sample} />
+        <ol ref={scrollRef} className="flex flex-col gap-8 py-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-3.5 md:py-6">
+          {messages.map((message) => (
+            <Turn key={message.id} message={message} selectedId={selectedId} onSelect={onSelect} />
+          ))}
+        </ol>
+        <Composer mode="chat" usage={usage} variations={variations} hasSelection={selectedId !== null} onResize={onResize} />
+      </CornerFrame>
+    </Panel>
+  );
+}

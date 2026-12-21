@@ -12,7 +12,7 @@ import { ChatListSkeleton } from "./skeletons";
 export function ChatSidebar() {
   return (
     <Panel label="Chats" inset="frame" className="min-h-0 max-xl:hidden">
-      <CornerFrame className="flex h-full min-h-0 flex-col px-3 pb-5 pt-10.5">
+      <CornerFrame className="flex h-full min-h-0 flex-col px-2 pb-5 pt-10.5">
         <ButtonLink href="/studio" variant="ghost" size="lg" align="start" icon={Plus} className="w-full border border-line-soft">
           New chat
         </ButtonLink>

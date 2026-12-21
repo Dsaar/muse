@@ -22,7 +22,7 @@ export default function StudioLayout({ children }: LayoutProps<"/studio">) {
 
   return (
     <ChatsProvider chats={chats}>
-      <div className="flex min-h-dvh flex-col gap-4 p-4 md:h-dvh md:gap-8.5 md:px-6 md:pb-7 md:pt-5">
+      <div className="flex min-h-dvh flex-col gap-4 p-4 md:h-dvh md:gap-8.5 md:px-5.5 md:pb-7 md:pt-5">
         <Suspense fallback={<HeaderSkeleton />}>
           <StudioHeader />
         </Suspense>

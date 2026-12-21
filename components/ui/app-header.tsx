@@ -13,7 +13,7 @@ export function TopNavLink({ href, icon: Icon, active = false, children }: TopNa
       href={href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "focus-ring flex h-11.5 flex-1 items-center justify-center gap-4 rounded-full px-6 font-mono text-nav uppercase transition md:flex-none md:px-8",
+        "focus-ring flex h-11.5 flex-1 items-center justify-center gap-4 rounded-full px-6 font-mono text-nav uppercase transition md:flex-none md:px-5 xl:px-8",
         "active:translate-y-px",
         active ? "bg-ink text-cream" : "text-ink hover:bg-sand",
       )}
@@ -29,7 +29,7 @@ export function CreditsPill({ credits, className }: { credits: number; className
     <span className={cn("inline-flex h-9 shrink-0 items-center gap-2.5 rounded-full bg-mint-wash px-4 font-mono text-nav uppercase tracking-normal", className)}>
       <Zap aria-hidden className="size-5 text-teal" fill="currentColor" strokeWidth={1.5} />
       {credits}
-      <span className="max-md:sr-only">credits</span>
+      <span className="max-lg:sr-only">credits</span>
     </span>
   );
 }
@@ -58,7 +58,7 @@ export function AvatarButton({ src, name }: AvatarButtonProps) {
       className="focus-ring inline-flex shrink-0 cursor-pointer items-center gap-3 rounded-full transition hover:opacity-85"
     >
       <Avatar src={src} alt={name} className="size-11 md:size-13.5" />
-      <ChevronDown aria-hidden className="size-5 max-md:hidden" strokeWidth={1.75} />
+      <ChevronDown aria-hidden className="size-5 max-lg:hidden" strokeWidth={1.75} />
     </button>
   );
 }
@@ -77,16 +77,16 @@ export function AppHeader({ active, credits, user, unreadNotifications, classNam
     <header
       className={cn(
         "flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line bg-paper px-4 py-3 shadow-panel",
-        "md:grid md:h-18.5 md:grid-cols-[4fr_auto_5fr] md:px-10 md:py-0",
+        "md:grid md:h-18.5 md:grid-cols-[4fr_auto_5fr] md:px-6 md:py-0 xl:px-10",
         className,
       )}
     >
       <Link href="/" aria-label="AdMuse home" className="focus-ring justify-self-start rounded-md">
-        <Logo className="max-md:hidden" />
-        <Logo markOnly className="md:hidden" />
+        <Logo className="max-lg:hidden" />
+        <Logo markOnly className="lg:hidden" />
       </Link>
 
-      <nav aria-label="Main" className="order-last flex w-full gap-2 md:order-none md:w-auto md:gap-7">
+      <nav aria-label="Main" className="order-last flex w-full gap-2 md:order-none md:w-auto md:gap-3 xl:gap-7">
         <TopNavLink href="/studio" icon={Box} active={active === "studio"}>
           Studio
         </TopNavLink>
@@ -95,7 +95,7 @@ export function AppHeader({ active, credits, user, unreadNotifications, classNam
         </TopNavLink>
       </nav>
 
-      <div className="ml-auto flex items-center gap-3 md:ml-0 md:justify-self-end md:gap-8">
+      <div className="ml-auto flex items-center gap-3 md:ml-0 md:justify-self-end md:gap-4 xl:gap-8">
         <CreditsPill credits={credits} />
         <NotificationButton unread={unreadNotifications} />
         <AvatarButton src={user.avatar} name={user.name} />
