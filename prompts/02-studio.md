@@ -1,6 +1,6 @@
 # 02 · Studio (read only, sample data)
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -241,15 +241,15 @@ Zero generations. No Cloudinary calls.
 
 ## Steps
 
-- [ ] 1. Branch `studio` from `design-system`. Crop the nine photos. (check: open each one)
-- [ ] 2. Design system changes: the `Panel`, `CornerFrame`, `Button`, `Tag`, `Avatar` and `ImageTile` props, and the new `PromptField`, `Dropzone` and `Dialog`, each shown on `/design-system`. (check: lint, typecheck, the page renders and plan 01's screenshots are unchanged where nothing changed)
-- [ ] 3. Data layer: `lib/plans.ts`, `lib/auth.ts` (stub), `lib/data/types.ts`, `lib/data/sample/fixtures.ts`, `lib/data/studio.ts`, `lib/studio/assistant-line.ts`. (check: typecheck, and a `tsx` one-liner prints the usage 9 / 200 and null for the other user's chat)
-- [ ] 4. Routes: `/api/messages/[messageId]` and `/api/assets/[assetId]/download`. (check: curl 200, 400, 404 and 307 cases, listed under Verification)
-- [ ] 5. Layout and chat list: `app/studio/layout.tsx`, header with real props from the stubs, sidebar, skeletons, `error.tsx`, the Recent sheet. (check: `/studio` renders, the sheet opens below 1280 px)
-- [ ] 6. Chat page: conversation, bubbles, the four tile states, polling, preview, resize, download, `not-found.tsx`. (check: each sample chat shows its states, and polling requests appear every 2 s for in-flight chats only)
-- [ ] 7. Empty state: welcome bubble, dropzone, variation chips, composer, empty preview. (check: a valid photo previews, a PDF and a 12 MB file show their errors)
-- [ ] 8. Compare loop at 1448 (the board's width), 1440 and 390 px, plus 1024 px for the two column layout. Fix, repeat. (check: screenshots in the scratchpad and the differences list in Result)
-- [ ] 9. Full checks and the swap proof. (check: Verification below)
+- [x] 1. Branch `studio` from `design-system`. Crop the nine photos. (check: open each one)
+- [x] 2. Design system changes: the `Panel`, `CornerFrame`, `Button`, `Tag`, `Avatar` and `ImageTile` props, and the new `PromptField`, `Dropzone` and `Dialog`, each shown on `/design-system`. (check: lint, typecheck, the page renders and plan 01's screenshots are unchanged where nothing changed)
+- [x] 3. Data layer: `lib/plans.ts`, `lib/auth.ts` (stub), `lib/data/types.ts`, `lib/data/sample/fixtures.ts`, `lib/data/studio.ts`, `lib/studio/assistant-line.ts`. (check: typecheck, and a `tsx` one-liner prints the usage 9 / 200 and null for the other user's chat)
+- [x] 4. Routes: `/api/messages/[messageId]` and `/api/assets/[assetId]/download`. (check: curl 200, 400, 404 and 307 cases, listed under Verification)
+- [x] 5. Layout and chat list: `app/studio/layout.tsx`, header with real props from the stubs, sidebar, skeletons, `error.tsx`, the Recent sheet. (check: `/studio` renders, the sheet opens below 1280 px)
+- [x] 6. Chat page: conversation, bubbles, the four tile states, polling, preview, resize, download, `not-found.tsx`. (check: each sample chat shows its states, and polling requests appear every 2 s for in-flight chats only)
+- [x] 7. Empty state: welcome bubble, dropzone, variation chips, composer, empty preview. (check: a valid photo previews, a PDF and a 12 MB file show their errors)
+- [x] 8. Compare loop at 1448 (the board's width), 1440 and 390 px, plus 1024 px for the two column layout. Fix, repeat. (check: screenshots in the scratchpad and the differences list in Result)
+- [x] 9. Full checks and the swap proof. (check: Verification below)
 
 ## Files
 
@@ -291,8 +291,40 @@ Zero generations. No Cloudinary calls.
 
 ## Result
 
-Filled at close-out.
+Shipped as planned: `/studio` (empty state) and `/studio/[chatId]` on a read only sample data layer, with the four tile states, polling, preview, resize, download, and layouts at 1440, 1024 and 390 px. Built on branch `studio` in nine commits, each after its check passed.
+
+**How it differed from the plan, and why**
+
+- **`io()` before every clock read in the sample.** The plan relied on `requireUserId()` reading cookies first. With partial prefetching, cookies can resolve during runtime prerendering, so a later `new Date()` still failed the prerender. `await io()` (from `next/cache`) keeps the read at request time. The Next docs now prefer it over `connection()`.
+- **`requireUserId()` isn't literally on a page's first line.** Under Cache Components a session read must sit behind `<Suspense>`, so it's the first line of the async component inside the boundary. The layout starts the chats promise on its first line and doesn't await it.
+- **A page's not-found is a 200 with `noindex`, not a 404.** `notFound()` runs after the shell has streamed, so the status can't change. Unknown, foreign and malformed ids all get the same not-found UI and `noindex`. The two route handlers return real 404s.
+- **More design system props than listed:** `IconButton tone="bare"` (the chat row's "…"), `Button align="start"` and `size="snug"` (h 40, tighter sides, for rows of several actions), `LogoMark size`, and `buttonClasses()` taking an options object. Button labels never wrap now (`whitespace-nowrap`, `shrink-0`). Each was added so a className never fights a built-in utility.
+- **`AppHeader` overflowed between 768 and 1279 px**, which plan 01 never checked. Below 1024 px it now shows the mark only, the credits number only, and no chevron, and the full board spacing starts at 1280 px. At 1440 the design system page is pixel-identical to before.
+- **Extra small files:** `lib/studio/rules.ts` (prompt length, photo rule), `lib/studio/params.ts` (the hand-written checks), and `components/studio/{chats-context, conversation-top-bar, studio-header}.tsx`.
+- **The empty state's action row is GENERATE only.** The sketch also had NEW CHAT, but on the new chat page it would link to itself.
+- **On phones the composer also drops RESIZE**, since the preview right below it has one. The top bar's New chat is a small "New" button rather than an icon button.
+- **No `server-only` import.** Next aliases it in the bundler, but `tsc` can't resolve it without the package.
+
+**Differences left on purpose (at 1448 px, beside the board)**
+
+- The header is plan 01's (74 px, mono nav). The board draws it at about 84 px.
+- One prompt with the app's status line, not the board's four chatty bubbles (user's choice).
+- Bubble text is 16 px (`text-body`). The board's is about 18. No new token was added.
+- The preview is a 4:5 crop, centred in its column, so it's shorter than the board's roughly 3:4 image.
+- Panels use `radius-xl` (16 px). The board's are about 20.
+- The New chat label is 15 px. The board's looks larger.
+- Generate, Edit, Retry, Make 16:9 and the "…" menu are disabled (read only), so they look faded.
+- Added: the SAMPLE DATA tag and the mono cost line under the composer.
+- Variations 2 and 3 are about 130 px crops shown at 430 px, so they're soft.
+
+**Follow-ups**
+
+- Disabled buttons carry a `title`, but `disabled:pointer-events-none` hides it from mouse users. The SAMPLE DATA tag carries the message for now.
+- The large perfume crop has the design's headline baked in. Swap it when headlines land.
+- The database plan: replace the bodies in `lib/data/studio.ts`, save `selectedAssetId`, add zod in place of `lib/studio/params.ts` and the poller's hand check, and turn on the disabled writes.
+
+**One prompt that would have done this in one pass:** "Build the attached studio as a read only sample: lib/data functions take userId and return view types, status lines instead of a model, photos cropped from the board, four tile states, a polling route and a download route, an empty state with a dropzone, the chat list in a sheet below 1280 px and the preview stacked below 768 px. Put session reads inside Suspense, call io() before clock reads, and compare at 1448, 1024 and 390 px."
 
 ## What we learned
 
-Filled at close-out.
+A data boundary is only real once something proves it. One grep (nothing outside `lib/data/` imports the sample) and one fixture edit that changed the screen with no component touched show the database swap will stay inside one folder. Under Cache Components, reading the session changes two habits: "first line of the page" becomes "first line of the component behind the Suspense boundary", and a missing record on a page is a 200 with `noindex`, so real 404s belong to route handlers.
