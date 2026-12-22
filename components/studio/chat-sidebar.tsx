@@ -5,10 +5,11 @@ import { ButtonLink } from "@/components/ui/button";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { Divider } from "@/components/ui/divider";
 import { Panel } from "@/components/ui/panel";
+import { AccountMenu } from "./account-menu";
 import { ChatList } from "./chat-list";
 import { ChatListSkeleton } from "./skeletons";
 
-/** New chat and the recent chats. Desktop only; below 1280 px the same list opens in a sheet. */
+/** New chat, the recent chats and the account menu. Desktop only; below 1280 px the list opens in a sheet and the header holds the account menu. */
 export function ChatSidebar() {
   return (
     <Panel label="Chats" inset="frame" className="min-h-0 max-xl:hidden">
@@ -22,6 +23,10 @@ export function ChatSidebar() {
           <Suspense fallback={<ChatListSkeleton />}>
             <ChatList />
           </Suspense>
+        </div>
+        <Divider className="mt-4" />
+        <div className="mt-3">
+          <AccountMenu variant="sidebar" />
         </div>
         <Barcode seed="admuse-studio" bars={40} className="mt-4 h-4 w-32 self-start pl-6" />
       </CornerFrame>
