@@ -34,6 +34,7 @@ npx prisma db migrate                  # apply the committed migrations
 npx prisma migration status            # check what is applied
 npx prisma@prev studio --url "$DATABASE_URL"   # browse the data, from a folder outside the project (Prisma 8 has no Studio)
 npx tsx prisma/seed.ts                 # dev sample chats (added with the database)
+npm run check:auth                     # prove every route handler and server action starts with requireUserId()
 npm run check:uploads                  # prove Cloudinary refuses unsigned access and access from another user (added with uploads)
 npm run setup:cloudinary               # create or fix the results upload preset (added with the first real ads)
 npm run check:provider                 # one real generation through the provider, and it asks first (added with the first real ads)
@@ -57,9 +58,9 @@ Never assume a version. Read `package.json` and `npm ls`, then the docs for thos
 
 Each kind of data has one source of truth. Ask before moving a responsibility.
 
-- **Identity.** Clerk owns it, with the themed `<SignIn />` and `<SignUp />`. `proxy.ts` is the optimistic gate with an allow list (`/sign-in`, `/sign-up`, `/pricing`). `requireUserId()` in `lib/auth.ts` is the real check. It goes on the first line of every route handler and server action, and of the async component inside `<Suspense>` in pages and layouts, because Cache Components needs session reads there. A thin `User` row (its id is the Clerk user id) is inserted with the first write, for foreign keys. Never copy email, name or plan.
+- **Identity.** Clerk owns it, with the themed `<SignIn />` and `<SignUp />`. `proxy.ts` is the optimistic gate with an allow list (`/sign-in`, `/sign-up`, `/pricing`, and `/design-system` in dev), a plain path check because `createRouteMatcher` is deprecated in `@clerk/nextjs` 7. Signed out, pages redirect to sign in and `/api/*` gets 401 JSON (plan 03). `requireUserId()` in `lib/auth.ts` is the real check. It goes on the first line of every route handler and server action, and of the async component inside `<Suspense>` in pages and layouts, because Cache Components needs session reads there. A thin `User` row (its id is the Clerk user id) is inserted with the first write, for foreign keys. Never copy email, name or plan.
 - **Plans.** Clerk Billing owns them. The plans are `free` and `pro`, and the Pro features are `four_variations`, `hd_download` and `full_history`. `lib/entitlements.ts` is the only code that knows plan keys, and it turns `has()` into numbers from `lib/plans.ts`. Everything else asks for entitlements.
-- **Data.** Postgres through Prisma 8, and not MongoDB, because the data is relational and credits need transactions, foreign keys and check constraints. The contract is `prisma/contract.prisma` and migrations are in `migrations/` (committed, and never edited once applied). There is one client, in `prisma/db.ts`. Queries live in `lib/data/`, and every function takes `userId`. Until the database plan, `lib/data/studio.ts` reads a read-only sample in `lib/data/sample/`, and nothing else imports it (plan 02). The agreed model is `docs/data-model.md`. Change it only with the user, and with a migration.
+- **Data.** Postgres through Prisma 8, and not MongoDB, because the data is relational and credits need transactions, foreign keys and check constraints. The contract is `prisma/contract.prisma` and migrations are in `migrations/` (committed, and never edited once applied). There is one client, in `prisma/db.ts`. Queries live in `lib/data/`, and every function takes `userId`. Until the database plan, `lib/data/studio.ts` reads a read-only sample in `lib/data/sample/`, hands its chats to whichever user is signed in, and nothing else imports it (plans 02, 03). The agreed model is `docs/data-model.md`. Change it only with the user, and with a migration.
 - **Images.** Cloudinary makes and stores every pixel. All calls are in `lib/cloudinary/`, and jobs only call its start, check and find. There is no fake image provider.
 - **Jobs.** `lib/jobs/` claims, starts, completes, fails and sweeps, and once billing is built it also reserves (the message first, then a conditional charge). The `Generation` table is the queue and the ledger. Jobs run in `after()` once the transaction commits and check Cloudinary every 2 s, and the studio polls a narrow route per message every 2 s.
 - **Actions.** `lib/actions/` maps each pill to its provider call and credit cost.
@@ -91,7 +92,7 @@ Correctness rests on these. Never break one without asking. Every plan says whic
 ## Rules
 
 - Secrets live in `.env` (ignored by git) and are named in `.env.example`. Only `NEXT_PUBLIC_` values reach the browser.
-- Every server action and route handler starts with `requireUserId()`, then validates input, then scopes by `userId`. Server actions are public endpoints.
+- Every server action and route handler starts with `requireUserId()`, then validates input, then scopes by `userId`. Server actions are public endpoints. `npm run check:auth` enforces the first line.
 - Prompts can be up to 500 characters. Uploads can be JPG, PNG or WebP up to 10 MB.
 - Raw SQL goes only through the `db.raw.sql` builder, and never from strings you join yourself.
 - Ask before adding a dependency or service, changing a schema that holds data, deleting data, resetting the database or deploying.
@@ -128,11 +129,13 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 - **Uploads.** Server Actions reject bodies over 1 MB. The browser posts to Cloudinary with params the server chose and signed (never sign params the browser chose), and the server confirms the file with the Admin API before any row is saved. Strict transformations block the unsigned URLs that `CldImage` makes.
 - **Cloudinary SDK timeout.** Its `timeout` option never aborts, so wrap calls in our own timeout.
 - **Clerk Billing.** Dev uses Clerk's test gateway (card 4242 4242 4242 4242). Production needs your own Stripe, and only USD works.
-- **Clerk theming.** Variables on `ClerkProvider` point at tokens (`var(--color-ink)`). Put `elements` classes on each component, because on the provider they leak into the profile modal. Clerk caps inputs at 36 px, so add `max-h-none`. The Clerk CLI writes keys to `.env.local`, so move them to `.env`.
+- **Clerk theming.** Clerk's CSS sits in the `clerk` layer (`cssLayerName`, ordered before Tailwind's utilities in `globals.css`), or its styles beat our classes. Variables on `ClerkProvider` point at tokens (`var(--color-ink)`). Put `elements` classes on each component (`components/auth/appearance.ts`), because on the provider they leak into the profile modal. What `appearance` can't do (field icons, label rows) lives in `app/clerk.css` on `cl-` classes. Clerk caps inputs at 36 px, so add `max-h-none`. The Clerk CLI writes keys to `.env.local`, so move them to `.env`.
+- **Clerk `auth.protect()`.** It redirects route handlers to sign in too, because it reads Next's page store, so the proxy's 401 is what API callers actually see.
+- **Clerk test users.** `+clerk_test` emails take code 424242, and a new browser gets a client-trust email code step. The code field is one transparent `input[autocomplete=one-time-code]`.
 - **Layout data after an action.** Call `refresh()` (from `next/cache`) before `redirect()`, or the header's usage pill keeps its old number.
 - **Stale dev CSS.** Turbopack's dev cache can serve an old `globals.css`. Delete `.next/dev` and restart `npm run dev`.
 - **Grid columns.** A plain `fr` column grows to fit its content, so use `minmax(0,Nfr)` for measured layouts.
-- **Design system page.** `/design-system` calls `notFound()` outside development and has no `requireUserId()`. When `proxy.ts` lands, allow it in dev.
+- **Design system page.** `/design-system` calls `notFound()` outside development and has no `requireUserId()`. `proxy.ts` allows it in development only.
 
 ## How we build features
 
