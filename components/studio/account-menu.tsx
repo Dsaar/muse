@@ -6,9 +6,11 @@ import type { ComponentProps } from "react";
 
 type Elements = NonNullable<NonNullable<ComponentProps<typeof UserButton>["appearance"]>["elements"]>;
 
+const popoverCard = "rounded-xl border border-line bg-paper shadow-raised";
+
 /** The open menu, the same from both triggers. Clerk owns the items: Manage account and Sign out. */
 const popover: Elements = {
-  userButtonPopoverCard: "rounded-xl border border-line bg-paper shadow-raised",
+  userButtonPopoverCard: popoverCard,
   userButtonPopoverMain: "bg-paper",
   userPreviewMainIdentifier: "font-medium text-ink",
   userPreviewSecondaryIdentifier: "text-ink-muted",
@@ -20,7 +22,7 @@ const popover: Elements = {
 const header: Elements = {
   ...popover,
   // Aligned to the avatar's right edge, so on a phone it would run to the screen's left edge.
-  userButtonPopoverCard: `${popover.userButtonPopoverCard} max-md:w-80`,
+  userButtonPopoverCard: `${popoverCard} max-md:w-80`,
   userButtonTrigger: "focus-ring rounded-full shadow-none transition hover:opacity-85 focus:shadow-none",
   userButtonAvatarBox: "size-11 md:size-13.5",
 };
