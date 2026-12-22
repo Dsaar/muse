@@ -1,5 +1,6 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import type { Metadata } from "next";
+import { localization, providerAppearance } from "@/components/auth/appearance";
 import { Chakra_Petch, Inter, Share_Tech_Mono } from "next/font/google";
 import "./globals.css";
 
@@ -32,7 +33,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${chakraPetch.variable} ${inter.variable} ${shareTechMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ClerkProvider signInFallbackRedirectUrl="/studio" signUpFallbackRedirectUrl="/studio" afterSignOutUrl="/sign-in">
+        <ClerkProvider
+          appearance={providerAppearance}
+          localization={localization}
+          signInFallbackRedirectUrl="/studio"
+          signUpFallbackRedirectUrl="/studio"
+          afterSignOutUrl="/sign-in"
+        >
           {children}
         </ClerkProvider>
       </body>

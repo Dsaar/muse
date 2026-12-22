@@ -1,0 +1,71 @@
+/*
+ * What Clerk's appearance prop can't do: the field icons and the hidden start-step
+ * header. Selectors use Clerk's public cl- classes. Icon shapes are lucide's (Mail,
+ * Lock, User) used as masks, so their colour is a token.
+ */
+
+@layer components {
+  /* Our page draws the title on the first step. Later steps (password, codes) keep Clerk's. */
+  .cl-signIn-start .cl-header,
+  .cl-signUp-start .cl-header {
+    display: none;
+  }
+
+  /* The input's own box (a wrapper, or the password group) anchors its icon. */
+  .cl-formField:is(
+      .cl-formField__identifier,
+      .cl-formField__emailAddress,
+      .cl-formField__password,
+      .cl-formField__firstName
+    )
+    :has(> .cl-formFieldInput) {
+    position: relative;
+  }
+
+  .cl-formField:is(
+      .cl-formField__identifier,
+      .cl-formField__emailAddress,
+      .cl-formField__password,
+      .cl-formField__firstName
+    )
+    :has(> .cl-formFieldInput)::before {
+    content: "";
+    position: absolute;
+    left: 1.5rem;
+    bottom: 0;
+    z-index: 1;
+    width: 1.25rem;
+    height: var(--auth-field);
+    background-color: var(--color-ink);
+    mask: var(--auth-icon) center / 1.25rem no-repeat;
+    pointer-events: none;
+  }
+
+  /* Padding lives here, not in appearance.ts, because a utility would beat the icon rule. */
+  .cl-formFieldInput {
+    padding-left: 1.25rem;
+  }
+
+  .cl-formField:is(
+      .cl-formField__identifier,
+      .cl-formField__emailAddress,
+      .cl-formField__password,
+      .cl-formField__firstName
+    )
+    .cl-formFieldInput {
+    padding-left: 3.75rem;
+  }
+
+  .cl-formField__identifier,
+  .cl-formField__emailAddress {
+    --auth-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7'/%3E%3Crect x='2' y='4' width='20' height='16' rx='2'/%3E%3C/svg%3E");
+  }
+
+  .cl-formField__password {
+    --auth-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
+  }
+
+  .cl-formField__firstName {
+    --auth-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+  }
+}

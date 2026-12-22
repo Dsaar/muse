@@ -1,4 +1,7 @@
+/* Clerk's component styles go in their own layer, below ours, so our classes win (components/auth/appearance.ts). */
+@layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
+@import "./clerk.css";
 
 /*
  * AdMuse design tokens. The single source of truth for color, type, radius,
@@ -73,6 +76,12 @@
   --text-tagline-sm: 13px;
   --text-tagline-sm--line-height: 1.3;
   --text-tagline-sm--letter-spacing: 0.2em;
+  /* Sign in and sign up titles (plan 03). */
+  --text-title: 60px;
+  --text-title--line-height: 1.15;
+  /* Sign in and sign up subtitles and the photo card, in mono; the auth buttons, in Inter. */
+  --text-lede: 21px;
+  --text-lede--line-height: 1.35;
 
   /* Radii (rounded-full stays Tailwind's built-in pill) */
   --radius-*: initial;
