@@ -19,6 +19,8 @@ const popover: Elements = {
 
 const header: Elements = {
   ...popover,
+  // Aligned to the avatar's right edge, so on a phone it would run to the screen's left edge.
+  userButtonPopoverCard: `${popover.userButtonPopoverCard} max-md:w-80`,
   userButtonTrigger: "focus-ring rounded-full shadow-none transition hover:opacity-85 focus:shadow-none",
   userButtonAvatarBox: "size-11 md:size-13.5",
 };

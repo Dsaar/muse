@@ -27,6 +27,7 @@ export const providerAppearance: ProviderAppearance = {
     colorMuted: "var(--color-sand)",
     // The design system has no red: errors are ink text with a message, like TextField.
     colorDanger: "var(--color-ink)",
+    colorWarning: "var(--color-ink)",
     fontFamily: "var(--font-sans)",
     borderRadius: "var(--radius-md)",
   },
@@ -82,9 +83,12 @@ export const authAppearance: ComponentAppearance = {
     footerActionText: "whitespace-nowrap text-body text-ink-muted",
     footerActionLink:
       "inline-flex h-10.5 items-center whitespace-nowrap rounded-full bg-mint px-5 text-body font-medium text-ink no-underline hover:bg-mint-soft hover:no-underline",
-    identityPreview: "rounded-full border border-line-soft",
+    identityPreview: "rounded-full border border-line-soft px-4 py-2",
+    identityPreviewText: "text-sm text-ink",
+    alert: "rounded-xl border border-line-soft bg-mint-wash shadow-none",
+    alertText: "text-sm text-ink",
     identityPreviewEditButton: "text-ink",
-    otpCodeFieldInput: "border-line text-ink",
+    otpCodeFieldInput: "border border-line-soft text-ink",
     formResendCodeLink: "text-ink underline underline-offset-4",
     alternativeMethodsBlockButton: "max-h-none h-12 rounded-full border border-line-soft text-ink shadow-none hover:border-ink",
     backLink: "text-ink underline underline-offset-4",
