@@ -8,7 +8,7 @@
  */
 import { io } from "next/cache";
 import { planLimits } from "@/lib/plans";
-import { BROKEN_CHAT_ID, sampleChats, type SampleChat } from "./sample/fixtures";
+import { BROKEN_CHAT_ID, SAMPLE_OWNER_ID, sampleChats, type SampleChat } from "./sample/fixtures";
 import type { Asset, Chat, ChatSummary, Format, MessageStatus, Usage } from "./types";
 
 /** Where the data comes from, so the UI can label sample data honestly. */
@@ -20,8 +20,15 @@ async function now(): Promise<Date> {
   return new Date();
 }
 
+/**
+ * Until the database plan every signed in user sees the sample as their own: its
+ * owner becomes whoever is asking. Other users' sample chats stay theirs, so "not
+ * yours" still looks like "not found".
+ */
 async function chatsOwnedBy(userId: string): Promise<SampleChat[]> {
-  return sampleChats(await now()).filter((chat) => chat.ownerId === userId);
+  return sampleChats(await now())
+    .map((chat) => (chat.ownerId === SAMPLE_OWNER_ID ? { ...chat, ownerId: userId } : chat))
+    .filter((chat) => chat.ownerId === userId);
 }
 
 function strip({ ownerId, ...chat }: SampleChat): Chat {

@@ -7,6 +7,8 @@
  */
 import type { Asset, Chat, Generation, GenerationStatus, ImageRef, Message } from "../types";
 
+/** The sample's own user. The data layer hands these chats to whoever is signed in. */
+export const SAMPLE_OWNER_ID = "user_sample";
 export const OTHER_USER_ID = "user_other";
 /** A chat whose read throws, to show the studio's error state. Not listed in the sidebar. */
 export const BROKEN_CHAT_ID = "chat_broken";
@@ -94,7 +96,7 @@ export function sampleChats(now: Date): SampleChat[] {
 
   return [
     chat(
-      "user_sample",
+      SAMPLE_OWNER_ID,
       "chat_perfume",
       "Perfume Campaign",
       products.perfume,
@@ -108,26 +110,26 @@ export function sampleChats(now: Date): SampleChat[] {
       ],
       "asset_perfume_1",
     ),
-    chat("user_sample", "chat_sneaker", "Sneaker Launch", products.sneaker, [
+    chat(SAMPLE_OWNER_ID, "chat_sneaker", "Sneaker Launch", products.sneaker, [
       message("msg_sneaker_1", "Bold launch ad for our new running shoe, clean studio light.", sneakerAt, [
         generation("gen_sneaker_1", "running", null),
         generation("gen_sneaker_2", "running", null),
         generation("gen_sneaker_3", "queued", null),
       ]),
     ]),
-    chat("user_sample", "chat_headphone", "Headphone Ad", products.headphone, [
+    chat(SAMPLE_OWNER_ID, "chat_headphone", "Headphone Ad", products.headphone, [
       message("msg_headphone_1", "Premium headphones on a calm, minimal set.", headphoneAt, [
         generation("gen_headphone_1", "running", null),
         generation("gen_headphone_2", "failed", new Date(headphoneAt.getTime() + 40_000)),
       ]),
     ]),
-    chat("user_sample", "chat_skincare", "Skincare Product", products.skincare, [
+    chat(SAMPLE_OWNER_ID, "chat_skincare", "Skincare Product", products.skincare, [
       message("msg_skincare_1", "Fresh, soft skincare ad with natural textures.", skincareAt, [
         generation("gen_skincare_1", "queued", null),
         generation("gen_skincare_2", "queued", null),
       ]),
     ]),
-    chat("user_sample", "chat_coffee", "Coffee Brand", products.coffee, [
+    chat(SAMPLE_OWNER_ID, "chat_coffee", "Coffee Brand", products.coffee, [
       message("msg_coffee_1", "Warm, cosy coffee ad for a morning feel.", coffeeAt, [
         generation("gen_coffee_1", "failed", new Date(coffeeAt.getTime() + 35_000)),
         generation("gen_coffee_2", "failed", new Date(coffeeAt.getTime() + 38_000)),

@@ -17,11 +17,12 @@ function parseStatuses(body: unknown): GenerationStatus[] | null {
   return result.every((s) => s !== undefined) ? result : null;
 }
 
-async function fetchStatuses(messageId: string): Promise<GenerationStatus[] | null> {
+async function fetchStatuses(messageId: string): Promise<GenerationStatus[] | "signed-out" | null> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetch(`/api/messages/${encodeURIComponent(messageId)}`, { signal: controller.signal, cache: "no-store" });
+    if (response.status === 401) return "signed-out";
     return response.ok ? parseStatuses(await response.json()) : null;
   } catch {
     return null; // A timeout or a dropped connection: try again on the next tick.
@@ -50,6 +51,11 @@ export function useMessageStatus(messageId: string, current: GenerationStatus[])
       if (document.visibilityState === "visible") {
         const latest = await fetchStatuses(messageId);
         if (stopped) return;
+        if (latest === "signed-out") {
+          // The session ended. Reloading lets the proxy send the user to sign in and back here.
+          window.location.reload();
+          return;
+        }
         if (latest && latest.join(",") !== key) {
           router.refresh();
           return; // The refreshed props restart this effect with the new statuses.

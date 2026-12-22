@@ -65,14 +65,16 @@ export function AvatarButton({ src, name }: AvatarButtonProps) {
 
 export type AppHeaderProps = {
   active?: "studio" | "pricing";
-  credits: number;
-  user: { name: string; avatar?: StaticImageData | string };
+  /** Left out when signed out, with account, so only the bell shows. */
+  credits?: number;
+  /** The account menu or an AvatarButton. Left out when signed out. */
+  account?: React.ReactNode;
   unreadNotifications?: boolean;
   className?: string;
 };
 
 /** The app's top bar. Every value comes in as a prop, so it holds no data of its own. */
-export function AppHeader({ active, credits, user, unreadNotifications, className }: AppHeaderProps) {
+export function AppHeader({ active, credits, account, unreadNotifications, className }: AppHeaderProps) {
   return (
     <header
       className={cn(
@@ -96,9 +98,9 @@ export function AppHeader({ active, credits, user, unreadNotifications, classNam
       </nav>
 
       <div className="ml-auto flex items-center gap-3 md:ml-0 md:justify-self-end md:gap-4 xl:gap-8">
-        <CreditsPill credits={credits} />
+        {credits === undefined ? null : <CreditsPill credits={credits} />}
         <NotificationButton unread={unreadNotifications} />
-        <AvatarButton src={user.avatar} name={user.name} />
+        {account}
       </div>
     </header>
   );

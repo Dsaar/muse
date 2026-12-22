@@ -32,7 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${chakraPetch.variable} ${inter.variable} ${shareTechMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <ClerkProvider>
+        <ClerkProvider signInFallbackRedirectUrl="/studio" signUpFallbackRedirectUrl="/studio" afterSignOutUrl="/sign-in">
           {children}
         </ClerkProvider>
       </body>

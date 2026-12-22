@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
 import { ActionCard } from "@/components/ui/action-card";
-import { AppHeader } from "@/components/ui/app-header";
+import { AppHeader, AvatarButton } from "@/components/ui/app-header";
 import { Barcode } from "@/components/ui/barcode";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -68,7 +68,7 @@ export default function DesignSystemPage() {
   return (
     <main className="mx-auto flex w-full max-w-362 flex-col gap-4 px-4 py-4 md:gap-5 md:px-7">
       {/* sample values: the real header gets these from Clerk and entitlements */}
-      <AppHeader active="pricing" credits={240} user={{ name: "Sample user", avatar }} />
+      <AppHeader active="pricing" credits={240} account={<AvatarButton src={avatar} name="Sample user" />} />
 
       <div className="md:my-1">
         <Hero />
