@@ -11,12 +11,43 @@
     display: none;
   }
 
+  /*
+   * Labels are read by screen readers only, so a label row with nothing else to show
+   * (like sign up's "Optional") is hidden the same way, keeping the <label> in the
+   * accessibility tree. A row with an action, like Forgot password, stays and moves
+   * under its field, as in the design.
+   */
+  .cl-formFieldLabelRow:not(:has(.cl-formFieldAction)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .cl-formField div:has(> .cl-formFieldLabelRow .cl-formFieldAction) {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 0.75rem;
+  }
+
+  .cl-formFieldLabelRow:has(.cl-formFieldAction) {
+    justify-content: flex-end;
+  }
+
+  /* Clerk spaces its fields with its own gap; the page's density sets it instead. */
+  .cl-form > div:has(> .cl-formFieldRow) {
+    gap: var(--auth-gap);
+  }
+
   /* The input's own box (a wrapper, or the password group) anchors its icon. */
   .cl-formField:is(
       .cl-formField__identifier,
       .cl-formField__emailAddress,
       .cl-formField__password,
-      .cl-formField__firstName
+      .cl-formField__firstName,
+      .cl-formField__lastName
     )
     :has(> .cl-formFieldInput) {
     position: relative;
@@ -26,7 +57,8 @@
       .cl-formField__identifier,
       .cl-formField__emailAddress,
       .cl-formField__password,
-      .cl-formField__firstName
+      .cl-formField__firstName,
+      .cl-formField__lastName
     )
     :has(> .cl-formFieldInput)::before {
     content: "";
@@ -50,7 +82,8 @@
       .cl-formField__identifier,
       .cl-formField__emailAddress,
       .cl-formField__password,
-      .cl-formField__firstName
+      .cl-formField__firstName,
+      .cl-formField__lastName
     )
     .cl-formFieldInput {
     padding-left: 3.75rem;
@@ -65,7 +98,8 @@
     --auth-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect width='18' height='11' x='3' y='11' rx='2' ry='2'/%3E%3Cpath d='M7 11V7a5 5 0 0 1 10 0v4'/%3E%3C/svg%3E");
   }
 
-  .cl-formField__firstName {
+  .cl-formField__firstName,
+  .cl-formField__lastName {
     --auth-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
   }
 }

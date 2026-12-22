@@ -13,8 +13,8 @@ const tones: Record<TagTone, string> = {
 
 type TagProps = {
   tone?: TagTone;
-  /** sm is the tighter tag, like AI ENHANCED and GENERATED. */
-  size?: "md" | "sm";
+  /** sm is the tighter tag, like AI ENHANCED and GENERATED. lg is the mono page tag, like SIGN IN. */
+  size?: "md" | "sm" | "lg";
   icon?: LucideIcon;
   /** A teal status dot before the label, like AI ENHANCED. */
   dot?: boolean;
@@ -31,7 +31,9 @@ export function Tag({ tone = "outline", size = "md", icon: Icon, dot, className,
         "inline-flex h-8 shrink-0 items-center gap-2 whitespace-nowrap rounded-full uppercase text-ink",
         wash
           ? "px-4 font-mono text-nav tracking-normal max-md:text-code"
-          : cn("font-display font-medium", size === "md" ? "px-4 text-label-sm" : "px-3 text-label-xs"),
+          : size === "lg"
+            ? "h-11 px-5 font-mono text-nav"
+            : cn("font-display font-medium", size === "md" ? "px-4 text-label-sm" : "px-3 text-label-xs"),
         tones[tone],
         className,
       )}

@@ -1,4 +1,5 @@
 import { cn } from "@/components/ui/cn";
+import { Tag } from "@/components/ui/tag";
 
 const tints = [
   { name: "Paper", fill: "bg-paper" },
@@ -41,6 +42,14 @@ export function ExtraTokens() {
         <div className="flex flex-col gap-2">
           <p className="text-sm font-semibold">Label face</p>
           <p className="font-mono text-nav uppercase">Share Tech Mono · Studio · 240 credits</p>
+        </div>
+        <div className="flex flex-col gap-3">
+          <p className="text-sm font-semibold">Auth page (plan 03)</p>
+          <Tag tone="mint" size="lg" className="self-start">
+            Sign in
+          </Tag>
+          <p className="font-display text-title font-bold">Title 66</p>
+          <p className="font-mono text-lede text-ink-muted">Lede 21, mono</p>
         </div>
         <div className="flex flex-col gap-3">
           <p className="text-sm font-semibold">Radii and glow</p>

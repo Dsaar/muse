@@ -77,8 +77,8 @@
   --text-tagline-sm--line-height: 1.3;
   --text-tagline-sm--letter-spacing: 0.2em;
   /* Sign in and sign up titles (plan 03). */
-  --text-title: 60px;
-  --text-title--line-height: 1.15;
+  --text-title: 66px;
+  --text-title--line-height: 1.06;
   /* Sign in and sign up subtitles and the photo card, in mono; the auth buttons, in Inter. */
   --text-lede: 21px;
   --text-lede--line-height: 1.35;

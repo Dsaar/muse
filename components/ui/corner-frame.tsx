@@ -20,16 +20,27 @@ type CornerFrameProps = {
   arm?: keyof typeof arms;
   /** Which marks to draw. Leave one out where something else sits in that corner. */
   corners?: Corner[];
+  /** Which of those marks stay from 1024 px up, when a neighbour draws the others. Default: all. */
+  cornersLg?: Corner[];
   className?: string;
   children?: React.ReactNode;
 };
 
 /** L-shaped corner marks around its children, like a camera viewfinder. */
-export function CornerFrame({ arm = "md", corners = allCorners, className, children }: CornerFrameProps) {
+export function CornerFrame({ arm = "md", corners = allCorners, cornersLg, className, children }: CornerFrameProps) {
   return (
     <div className={cn("relative", className)}>
       {corners.map((corner) => (
-        <span key={corner} aria-hidden className={cn("pointer-events-none absolute border-ink", arms[arm], cornerClasses[corner])} />
+        <span
+          key={corner}
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute border-ink",
+            arms[arm],
+            cornerClasses[corner],
+            cornersLg && !cornersLg.includes(corner) && "lg:hidden",
+          )}
+        />
       ))}
       {children}
     </div>

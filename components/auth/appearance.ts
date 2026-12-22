@@ -43,6 +43,7 @@ export const providerAppearance: ProviderAppearance = {
 export const localization: Localization = {
   formFieldInputPlaceholder__emailAddress: "Email address",
   formFieldInputPlaceholder__password: "Password",
+  formFieldInputPlaceholder__signUpPassword: "Password",
   formFieldInputPlaceholder__firstName: "First name",
   formFieldInputPlaceholder__lastName: "Last name",
   dividerText: "or",
@@ -77,10 +78,10 @@ export const authAppearance: ComponentAppearance = {
     dividerLine: "bg-line-faint",
     dividerText: "text-body uppercase text-ink-muted",
     footer: "bg-transparent bg-none shadow-none",
-    footerAction: "items-center justify-center gap-4",
-    footerActionText: "text-body text-ink-muted",
+    footerAction: "flex-wrap items-center justify-center gap-x-4 gap-y-2",
+    footerActionText: "whitespace-nowrap text-body text-ink-muted",
     footerActionLink:
-      "inline-flex h-10.5 items-center rounded-full bg-mint px-5 text-body font-medium text-ink no-underline hover:bg-mint-soft hover:no-underline",
+      "inline-flex h-10.5 items-center whitespace-nowrap rounded-full bg-mint px-5 text-body font-medium text-ink no-underline hover:bg-mint-soft hover:no-underline",
     identityPreview: "rounded-full border border-line-soft",
     identityPreviewEditButton: "text-ink",
     otpCodeFieldInput: "border-line text-ink",
