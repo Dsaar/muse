@@ -4,27 +4,42 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "prisma contract emit",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "check:auth": "node scripts/check-auth.mjs"
+    "check:auth": "node scripts/check-auth.mjs",
+    "postinstall": "prisma skills sync || exit 0",
+    "db:emit": "prisma contract emit"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.3",
+    "@prisma/orm-family-sql": "8.0.1",
+    "@prisma/orm-framework": "8.0.1",
+    "@prisma/orm-postgres": "8.0.1",
+    "@prisma/orm-target-postgres": "8.0.1",
+    "@prisma/orm-toolchain": "8.0.1",
+    "dotenv": "17.4.2",
     "lucide-react": "1.94.0",
     "next": "16.5.3",
+    "pg": "8.23.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "temporal-polyfill": "1.0.9",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pg": "8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "prisma": "8.0.1",
     "tailwindcss": "4.3.3",
+    "tsx": "4.23.16",
     "typescript": "^5"
   }
 }
