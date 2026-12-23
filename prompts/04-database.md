@@ -1,6 +1,6 @@
 # 04 · The database: first migration, dev data, studio reads from Postgres
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -56,13 +56,13 @@ Defaults picked (say if any is wrong):
 - Skill `prisma-8` (version 8.0.1, matching the installed packages): `SKILL.md`, `references/quickstart.md`, `contract.md`, `runtime.md`, `migrations.md` (key concepts, plan and apply), `migration-model.md`, `database-connection.md`, `build.md`, and the ORM read sections of `queries-postgres.md`. To read before building: `queries-postgres.md` § ORM writes, Transactions and the SQL builder's raw SQL (for the seed's `Usage` upsert).
 - Installed: `prisma` 8.0.1 (with `@prisma/orm-postgres` 8.0.1 underneath it), `next` 16.5.3, Node 26.14 locally (`.nvmrc` 24).
 - Database: `DATABASE_URL` is a Prisma Postgres database (`db.prisma.io`), reachable, and empty (`prisma db schema`, read only). There is no `CLAIM_URL`, so it was made in the Prisma console, not `create-db`.
-- **Proven before planning** (scratch copy, nothing in the project or the database changed): the contract in the appendix emits, `migration plan --name init` writes 49 operations from the empty database, and the SQL holds all 19 hand-written checks, 5 generated enum checks, 5 partial indexes and 6 composite FKs. The planned SQL run on PGlite (Postgres in process, bundled in `@prisma/dev`) gave: chat purge OK (cascades assets, messages and jobs, keeps 4 ledger rows with `generationId` null), account delete OK (everything goes), picked asset deleted alone refused, and another chat's asset picked refused.
+- **Proven before planning** (scratch copy, nothing in the project or the database changed): the contract in the appendix emits, `migration plan --name init` writes 48 operations from the empty database, and the SQL holds all 19 hand-written checks, 5 generated enum checks, 5 partial indexes and 6 composite FKs. The planned SQL run on PGlite (Postgres in process, bundled in `@prisma/dev`) gave: chat purge OK (cascades assets, messages and jobs, keeps 4 ledger rows with `generationId` null), account delete OK (everything goes), picked asset deleted alone refused, and another chat's asset picked refused.
 - Builds on plans 02 (studio, view types) and 03 (`requireUserId()`, the proxy).
 
 ## Design
 
 - **Principle:** one source of truth per fact, with the database as the backstop. Every rule the model states that a row can check on its own is a constraint, so a bug in later code fails loudly with a SQL state (23505, 23503, 23514) instead of writing bad money or ownership data. Ownership is one `WHERE "userId" = $1` on every query.
-- **Data:** the seven tables of `docs/data-model.md` in the migration `migrations/app/<timestamp>_init` (49 operations, from the empty database). The full contract is in the appendix. Its changes from the model are the two answered decisions and the dropped duplicate index, written back into `docs/data-model.md` in step 7.
+- **Data:** the seven tables of `docs/data-model.md` in the migration `migrations/app/<timestamp>_init` (48 operations, from the empty database). The full contract is in the appendix. Its changes from the model are the two answered decisions and the dropped duplicate index, written back into `docs/data-model.md` in step 7.
 - **Flow (reads, the only path this plan builds):**
   1. A page's async component or a route handler calls `requireUserId()` (unchanged), then validates the id with zod. A malformed id is `notFound()` on pages and 400 on routes.
   2. `lib/data/studio.ts` runs reads through `db.orm.public.*`, each with `.where({ userId })` [network call to Postgres, no transaction: reads only]. `getChat` loads the chat, its assets, its messages, their generations and the job ids that have a `refund` entry. That's 4 to 5 queries, each scoped by `userId`, run in parallel after the chat is found.
@@ -79,13 +79,13 @@ Zero generations and zero Cloudinary credits. The only external service is the e
 
 ## Steps
 
-- [ ] 1. **Dependencies and config.** Add the pinned packages above, then `prisma.config.ts` as the envelope (`import "dotenv/config"`, `ormConfig({ contract: "./prisma/contract.prisma", db: { connection: process.env["DATABASE_URL"] } })`, keeping `skills`). Scripts: `db:emit`, and `prebuild` → `prisma contract emit`. (check: `npm ls` shows one copy of each `@prisma/orm-*` at 8.0.1, and `npx prisma --version` runs)
-- [ ] 2. **Contract.** `prisma/contract.prisma` exactly as in the appendix, then `npx prisma contract emit`. (check: emit succeeds, and `contract.json` and `contract.d.ts` sit beside the contract)
-- [ ] 3. **First migration.** `npx prisma migration plan --name init`. Read the SQL (`npx prisma migration show <dir>`) and tick off every check, partial index, composite FK and `ON DELETE` against the appendix. Then `npx prisma db migrate`, which also writes the `db` ref. (check: `npx prisma migration status` is clean, `npx prisma db verify` exits 0, and `db schema` lists the 7 tables)
-- [ ] 4. **Client.** `prisma/db.ts` (contract from JSON, `postgres({ contract, url })`, kept on `globalThis` outside production). (check: a 3 line `tsx` script reads `db.orm.public.User.first()` and closes)
-- [ ] 5. **Seed.** `prisma/seed.ts --user <id>`: the five sample chats for the user and one for `user_dev_other`, with fixed UUIDs, consistent ledger and `Usage`, one transaction per chat, and skip if the chat exists. Then run it for `user_3NoiqFbIhGs9wHbvT3fGuwzt2r4` twice. (check: row counts are 6 chats, 6 uploads, 4 results, 6 messages, 14 jobs, 14 charges, 3 refunds, and the second run adds nothing. A SQL check shows `Usage.used` = sum of charge and refund deltas per user and period)
-- [ ] 6. **Data layer.** Rewrite `lib/data/studio.ts` against the database with the same five functions and signatures. Add `lib/data/images.ts` (`imageRef`) and `lib/entitlements.ts` (`periodStart`), update `lib/data/types.ts`, and rebuild `lib/studio/params.ts` on zod (UUID ids). Update `conversation.tsx` and `assistant-line.ts` for the widened kinds. Remove `dataSource`, the `sample` prop and label, and the "sample data" copy. Delete `lib/data/sample/`. (check: lint, typecheck, build. `/studio` lists 5 chats for the dev account, and the perfume chat shows 3 variations with the first picked)
-- [ ] 7. **Model doc and verify.** Update `docs/data-model.md` with the two decisions and the index note, run every check in Verification, screenshot at 1440 and 390, then close out (`## Result`, `## What we learned`, index, proposed AGENTS.md lines). (check: the Verification list, all ✅)
+- [x] 1. **Dependencies and config.** Add the pinned packages above, then `prisma.config.ts` as the envelope (`import "dotenv/config"`, `ormConfig({ contract: "./prisma/contract.prisma", db: { connection: process.env["DATABASE_URL"] } })`, keeping `skills`). Scripts: `db:emit`, and `prebuild` → `prisma contract emit`. (check: `npm ls` shows one copy of each `@prisma/orm-*` at 8.0.1, and `npx prisma --version` runs)
+- [x] 2. **Contract.** `prisma/contract.prisma` exactly as in the appendix, then `npx prisma contract emit`. (check: emit succeeds, and `contract.json` and `contract.d.ts` sit beside the contract)
+- [x] 3. **First migration.** `npx prisma migration plan --name init`. Read the SQL (`npx prisma migration show <dir>`) and tick off every check, partial index, composite FK and `ON DELETE` against the appendix. Then `npx prisma db migrate`, which also writes the `db` ref. (check: `npx prisma migration status` is clean, `npx prisma db verify` exits 0, and `db schema` lists the 7 tables)
+- [x] 4. **Client.** `prisma/db.ts` (contract from JSON, `postgres({ contract, url })`, kept on `globalThis` outside production). (check: a 3 line `tsx` script reads `db.orm.public.User.first()` and closes)
+- [x] 5. **Seed.** `prisma/seed.ts --user <id>`: the five sample chats for the user and one for `user_dev_other`, with fixed UUIDs, consistent ledger and `Usage`, one transaction per chat, and skip if the chat exists. Then run it for `user_3NoiqFbIhGs9wHbvT3fGuwzt2r4` twice. (check: row counts are 6 chats, 6 uploads, 4 results, 6 messages, 14 jobs, 14 charges, 3 refunds, and the second run adds nothing. A SQL check shows `Usage.used` = sum of charge and refund deltas per user and period)
+- [x] 6. **Data layer.** Rewrite `lib/data/studio.ts` against the database with the same five functions and signatures. Add `lib/data/images.ts` (`imageRef`) and `lib/entitlements.ts` (`periodStart`), update `lib/data/types.ts`, and rebuild `lib/studio/params.ts` on zod (UUID ids). Update `conversation.tsx` and `assistant-line.ts` for the widened kinds. Remove `dataSource`, the `sample` prop and label, and the "sample data" copy. Delete `lib/data/sample/`. (check: lint, typecheck, build. `/studio` lists 5 chats for the dev account, and the perfume chat shows 3 variations with the first picked)
+- [x] 7. **Model doc and verify.** Update `docs/data-model.md` with the two decisions and the index note, run every check in Verification, screenshot at 1440 and 390, then close out (`## Result`, `## What we learned`, index, proposed AGENTS.md lines). (check: the Verification list, all ✅)
 
 ## Files
 
@@ -125,15 +125,34 @@ Zero generations and zero Cloudinary credits. The only external service is the e
 
 ## Result
 
-Filled at close-out.
+**Shipped as planned, with three changes found while building.**
+
+- **The migration** `migrations/app/20261223T0622_init` has 48 operations, not 49. The 49 was counted before the duplicate `(messageId)` index was dropped. It was applied to the Prisma Postgres database: `migration status` reports up to date, and `db verify` exits 0.
+- **The seed** wrote 2 users, 6 chats, 6 uploads, 4 results, 6 messages, 14 jobs, 14 charges and 3 refunds. `Usage.used` equals the ledger (9 for the dev account, 2 for `user_dev_other`), and a second run skipped every chat.
+- **The studio reads only from Postgres.** The dev account sees its 5 chats, and the perfume chat shows 3 variations with the first picked. The header shows 191 credits (200 − 9). The `+clerk_test` account sees an empty studio with 200 credits. For a foreign chat, a random UUID and `not-a-uuid`, pages show not found. The poll route gives 404 for foreign and random ids and 400 for `not-a-uuid`. There's no horizontal overflow at 390 or 1024 px.
+- **The backstop on the real database** (one transaction, rolled back): a duplicate message key and a second refund gave 23505, a queued job with `startedAt` gave 23514, and picking another chat's image gave 23503. All four arrive as `error.sqlState`. Purging the perfume chat kept all 15 ledger rows, with 3 now having `generationId` null.
+
+**Changes from the plan:**
+
+1. **`await io()` before every query.** The Prisma runtime calls `crypto.randomUUID()` for each query's activity id. Under Cache Components with partial prefetching, Next refused that during prerendering, even after `requireUserId()` had read the session. Every function in `lib/data/studio.ts` now awaits `io()` first.
+2. **The studio frame survives a database outage.** The layout's chat list and the header's usage read the database too, and an error thrown in a layout skips that segment's `error.tsx`, which gave Next's bare "This page couldn't load". Now a failed chat list shows "Couldn't load chats", the header drops its credits pill, and the page's `error.tsx` shows (checked with `next start` against a closed port). The session check's redirect isn't caught.
+3. **ESLint ignores** the synced skill folders (`.agents`, `.claude`, `.cursor`, `.devin`) and the emitted `prisma/contract.d.ts` and `migrations/`. Linting them gave 308 problems in vendored and generated code.
+
+**Left open:**
+
+- **A hydration warning** from Clerk's `UserButton` inside `ClerkLoaded` in the header account menu (plan 03). It shows on reload once clerk-js is cached. It isn't from this plan.
+- **The `sslmode=require` warning** from `pg`. The user can change `DATABASE_URL` to `sslmode=verify-full`.
+- **The `.cursor/` and `.devin/` folders, and the Composer and Platform skills,** came from `prisma skills sync` and are left uncommitted for the user to decide.
+
+**One prompt that would have produced this in one pass:** "Build docs/data-model.md as one Prisma 8 migration (composite SET NULL becomes NO ACTION, and charge and refund don't require generationId so purges keep the ledger), seed the sample chats for user_… plus one foreign chat, read the studio from Postgres with zod UUID ids and `await io()` before each query, and keep the studio frame up when the database is down."
 
 ## What we learned
 
-Filled at close-out.
+Constraints in a design document are only claims until they run against a real database. Two of ours contradicted each other (a ledger rule against the purge's `SET NULL`) or couldn't be expressed (a composite `SET NULL`), and a ten minute PGlite test found both before any migration existed. A layout that reads data is a single point of failure, because its errors skip the error boundary of the page inside it, so layout reads should degrade on their own.
 
 ## Appendix: the contract
 
-Verified as written: emits, plans to 49 operations, and passes the cascade tests above.
+Verified as written: emits, plans to 48 operations, and passes the cascade tests above.
 
 ```prisma
 // use prisma-8

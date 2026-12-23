@@ -1,6 +1,6 @@
 # AdMuse data model
 
-Status: agreed (design session, 23 Dec 2026). No tables exist yet. The database plan turns this into `prisma/contract.prisma` and a migration.
+Status: built (design session and plan 04, 23 Dec 2026). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
 
 Change this model only with the user, and with a migration (AGENTS.md).
 
@@ -123,7 +123,7 @@ erDiagram
 
 - `id` uuid. `userId` → User (cascade). `title` text, 1 to 60 characters: it starts as the first prompt cut to 60, and the user can rename it. `selectedAssetId`, nullable. `createdAt`. `lastActivityAt`, bumped when a message is sent or a job finishes. `deletedAt`, nullable.
 - Unique (`id`, `userId`): the target of the children's composite foreign keys.
-- `selectedAssetId` uses a composite foreign key (`id`, `selectedAssetId`) → Asset (`chatId`, `id`), so the picked image must belong to this chat. It becomes null if that asset is deleted.
+- `selectedAssetId` uses a composite foreign key (`id`, `selectedAssetId`) → Asset (`chatId`, `id`), so the picked image must belong to this chat. **Changed in plan 04:** the key is `NO ACTION`, not `SET NULL`. Postgres would null `Chat.id` too, and Prisma 8 has no `SET NULL (column)` form. Deleting a chat or an account still works. Deleting a picked asset on its own is refused (23503), so a future flow that deletes one asset clears the pick in the same transaction.
 - Index (`userId`, `lastActivityAt` desc) where `deletedAt` is null, for the sidebar.
 - The product photo is the chat's single `upload` Asset, not a column here, which avoids a Chat ↔ Asset cycle on insert. A new photo means a new chat.
 
@@ -153,7 +153,7 @@ One row per prompt or pill press. Every paid action is a message (Generate, Edit
 - `errorCode` text, from a fixed list (`timeout`, `provider_refused`, `no_result`, `temporary_image`, …), and `errorMessage` text, at most 500 characters. The raw provider response goes to logs, not the table.
 - `createdAt`, `startedAt`, `finishedAt`. There is no refund column, because a refund is a `CreditEntry`.
 - Checks: `startedAt` is null while queued. `finishedAt` is set exactly when the job has succeeded or failed. The error fields are set only when failed.
-- Indexes: (`messageId`) for polling, and partial (`status`, `startedAt`) where queued or running, for the sweeper.
+- Indexes: (`messageId`, `userId`) for polling, which Prisma creates for the composite foreign key (so there's no separate `messageId` index), and partial (`status`, `startedAt`) where queued or running, for the sweeper.
 
 ### Asset
 
@@ -178,7 +178,7 @@ Every image: the uploaded product photo and every AI result.
 
 - `id` uuid. `userId` → User (cascade). `periodStart`. `reason` enum: `charge`, `refund`, `grant`, `adjustment`. `delta` int, signed. `generationId` → Generation, nullable, set to null when the job is deleted, so a purged chat keeps its money history. `note` text, at most 200 characters, required for `grant` and `adjustment`. `createdAt`.
 - Never updated or deleted, except when the account is deleted (cascade).
-- Checks: a `charge` has `delta` more than 0 and a `generationId`. A `refund` has `delta` less than 0 and a `generationId`. A `grant` has `delta` more than 0. An `adjustment` has a non-zero `delta`.
+- Checks: a `charge` has `delta` more than 0. A `refund` has `delta` less than 0. A `grant` has `delta` more than 0. An `adjustment` has a non-zero `delta`. **Changed in plan 04:** charges and refunds no longer require a `generationId` in the database, because purging a chat sets it to null and the purge failed with 23514. The code that writes them always sets it.
 - Unique partial (`generationId`, `reason`) where `generationId` is not null: at most one charge and one refund per job, so a second refund fails with 23505.
 - Index (`userId`, `periodStart`), for the audit and a future credit history page.
 
@@ -243,8 +243,8 @@ The studio's view types are in `lib/data/types.ts`.
 
 Free history is hidden, not deleted, so Free users' old images stay in Cloudinary indefinitely. That is easy to reverse later: a sweep can start purging old Free chats with no schema change.
 
-## For the database plan
+## Still to build
 
-- New configuration to approve then: `CLERK_WEBHOOK_SIGNING_SECRET`, the webhook endpoint in Clerk, and the 30 day Free history window in `lib/plans.ts`.
-- Read the planned migration SQL to confirm that every check, partial index and composite foreign key is there (`@@check`, and `where` on `@@index` in Prisma 8). Also confirm that `CreditEntry.generationId` is `on delete set null` while every other link to a user cascades.
+- Configuration to approve with account deletion: `CLERK_WEBHOOK_SIGNING_SECRET` and the webhook endpoint in Clerk. With billing: the 30 day Free history window in `lib/plans.ts`.
+- Plan 04 confirmed the SQL: every check, partial index and composite foreign key is there, `CreditEntry.generationId` is `ON DELETE SET NULL`, every link to a user cascades, and links inside a chat are `NO ACTION`, so a chat's cascade deletes its whole tree in one statement.
 - Aligning periods with Clerk's subscription period, instead of the calendar month, is a later change to the one `periodStart` function, not a schema change.
