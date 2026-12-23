@@ -3,9 +3,14 @@ import { requireUserId } from "@/lib/auth";
 import { getUsage } from "@/lib/data/studio";
 import { AccountMenu } from "./account-menu";
 
-/** The app header with the signed in user's numbers. Reads the session, so it sits inside <Suspense>. */
+/**
+ * The app header with the signed in user's numbers. Reads the session, so it sits inside <Suspense>.
+ * If usage can't be read, the header shows without the credits pill, so the page's error state can show.
+ */
 export async function StudioHeader() {
   const userId = await requireUserId();
-  const usage = await getUsage(userId);
-  return <AppHeader active="studio" credits={usage.limit - usage.used} account={<AccountMenu variant="header" />} className="shrink-0" />;
+  const usage = await getUsage(userId).catch(() => null);
+  return (
+    <AppHeader active="studio" credits={usage ? usage.limit - usage.used : undefined} account={<AccountMenu variant="header" />} className="shrink-0" />
+  );
 }

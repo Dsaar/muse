@@ -1,7 +1,6 @@
 /**
- * What the studio's pages and components receive. The data layer returns these
- * plain objects, whatever it reads from (the sample today, Postgres later), so the
- * components never change when the source does.
+ * What the studio's pages and components receive. The data layer builds these
+ * plain objects from Postgres (lib/data/studio.ts), so components never see rows.
  */
 
 /** One image at one size. With Cloudinary, src is a URL the server signed. */
@@ -35,13 +34,17 @@ export type Generation = {
   finishedAt: Date | null;
 };
 
-/** One prompt and the generations it paid for. */
+/** Every paid action is a message: a prompt or a pill press. */
+export type MessageKind = "generate" | "edit" | "background" | "remove" | "fill169";
+
+/** One prompt or pill press and the generations it paid for. */
 export type Message = {
   id: string;
-  kind: "generate" | "edit";
-  prompt: string;
-  /** For an edit, the asset being refined. */
-  sourceAssetId: string | null;
+  kind: MessageKind;
+  /** Generate, Edit and Remove have one, Background may, and Make 16:9 never does. */
+  prompt: string | null;
+  /** The image it acted on: the product photo for Generate, a result for every other kind. */
+  sourceAssetId: string;
   createdAt: Date;
   generations: Generation[];
 };

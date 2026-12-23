@@ -74,7 +74,7 @@ export function VariationTile({ status, asset, label, size = "md", selected = fa
       {status === "failed" && size !== "sm" ? (
         <>
           <span className="text-xs text-ink-muted">Credit refunded</span>
-          <Button size="sm" icon={RotateCcw} disabled title="Not connected yet: this studio shows sample data" className="mt-1">
+          <Button size="sm" icon={RotateCcw} disabled title="Not connected yet" className="mt-1">
             Retry
           </Button>
         </>

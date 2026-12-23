@@ -1,17 +1,21 @@
+import { z } from "zod";
 import { formats, type Format } from "@/lib/data/types";
 
 /*
- * Hand-written input checks for the studio's routes. Plan 02 runs without zod
- * (the user's choice); the database plan replaces these with zod schemas.
+ * Input checks for the studio's routes and pages, with zod (AGENTS.md: validate at
+ * every boundary). Ids are UUIDs, so a malformed one never reaches Postgres.
  */
 
-const idPattern = /^[A-Za-z0-9_-]{1,64}$/;
+const idSchema = z.uuid();
+const formatSchema = z.enum(formats as [Format, ...Format[]]);
 
-/** An id from a URL, or null when it isn't one of ours in shape. */
+/** An id from a URL, or null when it isn't a UUID. */
 export function parseId(value: unknown): string | null {
-  return typeof value === "string" && idPattern.test(value) ? value : null;
+  const result = idSchema.safeParse(value);
+  return result.success ? result.data.toLowerCase() : null;
 }
 
 export function parseFormat(value: unknown): Format | null {
-  return formats.find((format) => format === value) ?? null;
+  const result = formatSchema.safeParse(value);
+  return result.success ? result.data : null;
 }

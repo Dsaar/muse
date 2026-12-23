@@ -26,10 +26,10 @@ const isPhone = () => window.matchMedia("(max-width: 767px)").matches;
 
 /**
  * A chat's conversation and preview, which share the selected variation and format.
- * Selection is browser state in this plan; the database plan saves it as Chat.selectedAssetId.
+ * Selection opens at Chat.selectedAssetId and is browser state after that, until a server action saves it.
  * Renders two grid items, so the layout's grid places them as columns.
  */
-export function ChatWorkspace({ chat, usage, sample }: { chat: Chat; usage: Usage; sample: boolean }) {
+export function ChatWorkspace({ chat, usage }: { chat: Chat; usage: Usage }) {
   const done = doneVariations(chat);
   const [chosenId, setChosenId] = useState(() => initialSelection(chat, done));
   const [format, setFormat] = useState<Format>("4:5");
@@ -61,7 +61,6 @@ export function ChatWorkspace({ chat, usage, sample }: { chat: Chat; usage: Usag
       <Conversation
         messages={chat.messages}
         usage={usage}
-        sample={sample}
         selectedId={selected?.asset.id ?? null}
         onSelect={select}
         onResize={toggleResize}

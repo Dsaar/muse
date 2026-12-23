@@ -2,91 +2,194 @@
  * The studio's data layer. Pages and route handlers call these with the caller's
  * userId; components only ever see the returned objects (lib/data/types.ts).
  *
- * Today every function reads the read-only sample. The database plan rewrites the
- * bodies against Postgres and keeps the signatures, so nothing else changes.
- * Not yours and not found look the same: null.
+ * Every query filters by userId (invariant 1). Children reach their chat through
+ * composite foreign keys, so an include from a chat the user owns can only return
+ * rows the user owns. Not yours and not found look the same: null.
+ *
+ * Every function awaits io() before its first query: the Prisma runtime gives each
+ * query a crypto.randomUUID() id, which Cache Components refuses during runtime
+ * prerendering, even after the session read (AGENTS.md: Cache Components and the clock).
  */
 import { io } from "next/cache";
+import { db } from "@/prisma/db";
+import { periodStart } from "@/lib/entitlements";
 import { planLimits } from "@/lib/plans";
-import { BROKEN_CHAT_ID, SAMPLE_OWNER_ID, sampleChats, type SampleChat } from "./sample/fixtures";
-import type { Asset, Chat, ChatSummary, Format, MessageStatus, Usage } from "./types";
+import { assetImages } from "./images";
+import type { Asset, Chat, ChatSummary, Format, Generation, GenerationStatus, Message, MessageKind, MessageStatus, Usage } from "./types";
 
-/** Where the data comes from, so the UI can label sample data honestly. */
-export const dataSource: "sample" | "database" = "sample";
+type StoredAsset = {
+  id: string;
+  kind: "upload" | "generated";
+  generationId: string | null;
+  parentId: string | null;
+  publicId: string;
+  format: "jpg" | "png" | "webp";
+  width: number;
+  height: number;
+};
 
-/** The sample is built relative to now. io() keeps the clock read out of any prerender. */
-async function now(): Promise<Date> {
-  await io();
-  return new Date();
+type StoredGeneration = { id: string; slot: number; status: GenerationStatus; createdAt: Date; finishedAt: Date | null };
+
+const kindLabels: Record<MessageKind, string> = {
+  generate: "Variation",
+  edit: "Edit",
+  background: "New background",
+  remove: "Removed",
+  fill169: "16:9 version",
+};
+
+function cut(text: string, max: number) {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-/**
- * Until the database plan every signed in user sees the sample as their own: its
- * owner becomes whoever is asking. Other users' sample chats stay theirs, so "not
- * yours" still looks like "not found".
- */
-async function chatsOwnedBy(userId: string): Promise<SampleChat[]> {
-  return sampleChats(await now())
-    .map((chat) => (chat.ownerId === SAMPLE_OWNER_ID ? { ...chat, ownerId: userId } : chat))
-    .filter((chat) => chat.ownerId === userId);
+/** Alt text for a result: what was asked for, built from its message (docs/data-model.md, View fields). */
+function resultAlt(kind: MessageKind, prompt: string | null, slot: number) {
+  const label = kind === "generate" ? `${kindLabels.generate} ${slot}` : kindLabels[kind];
+  return prompt ? `${label}: ${cut(prompt, 80)}` : label;
 }
 
-function strip({ ownerId, ...chat }: SampleChat): Chat {
-  void ownerId;
-  return chat;
+/** A retry takes its original's slot, so a message shows the newest job in each slot. */
+function newestPerSlot<T extends { slot: number; createdAt: Date }>(generations: T[]): T[] {
+  const bySlot = new Map<number, T>();
+  for (const generation of generations) {
+    const current = bySlot.get(generation.slot);
+    if (!current || generation.createdAt > current.createdAt) bySlot.set(generation.slot, generation);
+  }
+  return [...bySlot.values()].sort((a, b) => a.slot - b.slot);
 }
 
-/** The user's chats, newest first. */
+function productImages(upload: StoredAsset) {
+  return assetImages(upload, "Product photo");
+}
+
+/** The user's chats, most recently active first. Deleted chats are gone at once. */
 export async function listChats(userId: string): Promise<ChatSummary[]> {
-  return (await chatsOwnedBy(userId))
-    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime())
-    .map(({ id, title, thumb, updatedAt }) => ({ id, title, thumb, updatedAt }));
+  await io();
+  const chats = await db.orm.public.Chat.where({ userId })
+    .where((c) => c.deletedAt.isNull())
+    .orderBy((c) => c.lastActivityAt.desc())
+    .include("assets", (a) => a.where({ kind: "upload" }))
+    .all();
+
+  // Every chat is created with its product photo in one transaction, so `upload` is always there.
+  return chats.flatMap(({ id, title, lastActivityAt, assets }) => {
+    const upload = assets[0];
+    return upload ? [{ id, title, thumb: productImages(upload).thumb, updatedAt: lastActivityAt }] : [];
+  });
 }
 
-/** One chat with its messages, or null when it doesn't exist or isn't the user's. */
+/** One chat with its messages, or null when it doesn't exist, is deleted, or isn't the user's. */
 export async function getChat(userId: string, chatId: string): Promise<Chat | null> {
-  if (chatId === BROKEN_CHAT_ID) throw new Error("The sample data layer failed to read this chat.");
-  const chat = (await chatsOwnedBy(userId)).find((c) => c.id === chatId);
-  return chat ? strip(chat) : null;
+  await io();
+  const chat = await db.orm.public.Chat.where({ id: chatId, userId })
+    .where((c) => c.deletedAt.isNull())
+    .include("assets")
+    .include("messages", (m) =>
+      m
+        .orderBy((message) => message.createdAt.asc())
+        .include("generations", (g) => g.include("creditEntries", (c) => c.where({ reason: "refund" }).count())),
+    )
+    .first();
+  if (!chat) return null;
+
+  const upload = chat.assets.find((asset) => asset.kind === "upload");
+  if (!upload) throw new Error(`Chat ${chat.id} has no product photo.`);
+
+  // Which message and slot made each result, for its alt text.
+  const madeBy = new Map<string, { kind: MessageKind; prompt: string | null; slot: number }>();
+  for (const message of chat.messages)
+    for (const generation of message.generations) madeBy.set(generation.id, { kind: message.kind, prompt: message.prompt, slot: generation.slot });
+
+  const assetByGeneration = new Map(chat.assets.filter((a) => a.generationId).map((a) => [a.generationId as string, a]));
+
+  const fillSourceToResult = new Map<string, StoredAsset>();
+  for (const message of chat.messages) {
+    if (message.kind !== "fill169") continue;
+    const succeeded = message.generations.find((g) => g.status === "succeeded");
+    const result = succeeded ? assetByGeneration.get(succeeded.id) : undefined;
+    if (result) fillSourceToResult.set(message.sourceAssetId, result);
+  }
+
+  function toAsset(stored: StoredAsset): Asset {
+    const source = stored.generationId ? madeBy.get(stored.generationId) : undefined;
+    const alt = source ? resultAlt(source.kind, source.prompt, source.slot) : "Product photo";
+    const { full, thumb } = assetImages(stored, alt);
+    const fill = fillSourceToResult.get(stored.id);
+    return { id: stored.id, full, thumb, parentId: stored.parentId, fill169: fill ? assetImages(fill, `${alt}, 16:9`).full : null };
+  }
+
+  function toGeneration(generation: StoredGeneration & { creditEntries: number }): Generation {
+    const asset = assetByGeneration.get(generation.id);
+    return {
+      id: generation.id,
+      status: generation.status,
+      asset: asset ? toAsset(asset) : null,
+      refunded: generation.creditEntries > 0,
+      finishedAt: generation.finishedAt,
+    };
+  }
+
+  const messages: Message[] = chat.messages
+    // A 16:9 fill is shown on its source image, not as a turn in the conversation.
+    .filter((message) => message.kind !== "fill169")
+    .map((message) => ({
+      id: message.id,
+      kind: message.kind,
+      prompt: message.prompt,
+      sourceAssetId: message.sourceAssetId,
+      createdAt: message.createdAt,
+      generations: newestPerSlot(message.generations).map(toGeneration),
+    }));
+
+  const product = productImages(upload);
+  return {
+    id: chat.id,
+    title: chat.title,
+    thumb: product.thumb,
+    updatedAt: chat.lastActivityAt,
+    product: product.full,
+    selectedAssetId: chat.selectedAssetId,
+    messages,
+  };
 }
 
 /** The statuses of one message's generations, for polling. */
 export async function getMessageStatus(userId: string, messageId: string): Promise<MessageStatus | null> {
-  for (const chat of await chatsOwnedBy(userId)) {
-    const message = chat.messages.find((m) => m.id === messageId);
-    if (message) return { id: message.id, generations: message.generations.map(({ id, status }) => ({ id, status })) };
-  }
-  return null;
-}
-
-async function findAsset(userId: string, assetId: string): Promise<Asset | null> {
-  for (const chat of await chatsOwnedBy(userId))
-    for (const message of chat.messages)
-      for (const generation of message.generations) if (generation.asset?.id === assetId) return generation.asset;
-  return null;
+  await io();
+  const message = await db.orm.public.Message.where({ id: messageId, userId })
+    .include("generations", (g) => g.select("id", "slot", "status", "createdAt"))
+    .first();
+  if (!message) return null;
+  return { id: message.id, generations: newestPerSlot(message.generations).map(({ id, status }) => ({ id, status })) };
 }
 
 /**
  * Where to download an asset in a format, or null when there's nothing to download.
  * Later: a signed Cloudinary attachment URL with the crop, made at click time.
- * Sample: the original file, uncropped.
+ * Dev samples: the original file, uncropped.
  */
 export async function getDownloadUrl(userId: string, assetId: string, format: Format): Promise<string | null> {
-  const asset = await findAsset(userId, assetId);
+  await io();
+  const asset = await db.orm.public.Asset.where({ id: assetId, userId }).first();
   if (!asset) return null;
-  if (format === "16:9") return asset.fill169?.src ?? null;
-  return asset.full.src;
+  if (format !== "16:9") return assetImages(asset, "").full.src;
+
+  const fill = await db.orm.public.Message.where({ userId, sourceAssetId: assetId, kind: "fill169" })
+    .include("generations", (g) => g.where({ status: "succeeded" }).include("asset"))
+    .first();
+  const result = fill?.generations.find((g) => g.asset)?.asset;
+  return result ? assetImages(result, "").full.src : null;
 }
 
-/** Generations used this UTC month: every one that didn't fail, since failures are refunded. */
+/** Generations used this period: charges minus refunds, kept in Usage by the same transactions. */
 export async function getUsage(userId: string): Promise<Usage> {
-  const today = await now();
-  const monthStart = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 1);
-  const used = (await chatsOwnedBy(userId))
-    .flatMap((chat) => chat.messages)
-    .filter((message) => message.createdAt.getTime() >= monthStart)
-    .flatMap((message) => message.generations)
-    .filter((generation) => generation.status !== "failed").length;
-  const plan = "pro";
-  return { plan, used, limit: planLimits[plan].monthlyGenerations, maxVariations: planLimits[plan].maxVariations };
+  await io();
+  const row = await db.orm.public.Usage.where({ userId, periodStart: periodStart(new Date()) }).first();
+  const plan = "pro"; // Until billing: lib/entitlements.ts will read Clerk's has().
+  return {
+    plan,
+    used: row?.used ?? 0,
+    limit: planLimits[plan].monthlyGenerations + (row?.granted ?? 0),
+    maxVariations: planLimits[plan].maxVariations,
+  };
 }

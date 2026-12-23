@@ -9,7 +9,7 @@ import { PROMPT_MAX_LENGTH } from "@/lib/studio/rules";
 import type { Usage } from "@/lib/data/types";
 
 /** Why every write is disabled in this plan. */
-export const notConnected = "Not connected yet: this studio shows sample data";
+export const notConnected = "Not connected yet";
 
 const credits = (count: number) => `${count} credit${count === 1 ? "" : "s"}`;
 
@@ -26,7 +26,7 @@ type ComposerProps = {
   promptRef?: Ref<HTMLDivElement>;
 };
 
-/** The prompt, what it will cost, and the actions under it. Writes are disabled until the database plan. */
+/** The prompt, what it will cost, and the actions under it. Writes are disabled until generating is built. */
 export function Composer({ mode, usage, variations, hasSelection = false, onResize, onAttach, promptRef }: ComposerProps) {
   const left = Math.max(0, usage.limit - usage.used);
   const generateCost = variations * actionCost.generate;

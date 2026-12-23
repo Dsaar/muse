@@ -18,7 +18,9 @@ export const metadata: Metadata = { title: "Studio · AdMuse" };
 export default function StudioLayout({ children }: LayoutProps<"/studio">) {
   // Started here, read once, shared by the sidebar and the phone sheet. Not awaited,
   // so the frame renders at once and only the list waits, behind its <Suspense>.
-  const chats = requireUserId().then(listChats);
+  // A failed read becomes null, so the frame stays and the page's error.tsx can show;
+  // an error thrown in a layout would skip it. The session check's redirect isn't caught.
+  const chats = requireUserId().then((userId) => listChats(userId).catch(() => null));
 
   return (
     <ChatsProvider chats={chats}>

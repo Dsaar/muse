@@ -6,7 +6,7 @@ import { CornerFrame } from "@/components/ui/corner-frame";
 import { Panel } from "@/components/ui/panel";
 import { Tag } from "@/components/ui/tag";
 import { assistantLine } from "@/lib/studio/assistant-line";
-import type { Message, Usage } from "@/lib/data/types";
+import type { Message, MessageKind, Usage } from "@/lib/data/types";
 import { Composer } from "./composer";
 import { ConversationTopBar } from "./conversation-top-bar";
 import { MessageBubble } from "./message-bubble";
@@ -19,6 +19,14 @@ function replyTime(message: Message): Date {
   return new Date(Math.max(message.createdAt.getTime(), ...finished));
 }
 
+/** The pill each kind of message shows before its prompt. Generate shows none. */
+const kindTags: Record<Exclude<MessageKind, "generate">, string> = {
+  edit: "Edit",
+  background: "Background",
+  remove: "Remove",
+  fill169: "16:9",
+};
+
 type TurnProps = { message: Message; selectedId: string | null; onSelect: (assetId: string) => void };
 
 /** One prompt and the assistant's answer with its variations. Polls while any of them is in flight. */
@@ -29,9 +37,9 @@ function Turn({ message, selectedId, onSelect }: TurnProps) {
   return (
     <li className="flex flex-col gap-6 md:gap-8">
       <MessageBubble from="user" time={message.createdAt}>
-        {message.kind === "edit" ? (
+        {message.kind !== "generate" ? (
           <Tag size="sm" className="mb-1 mr-2">
-            Edit
+            {kindTags[message.kind]}
           </Tag>
         ) : null}
         {message.prompt}
@@ -68,14 +76,13 @@ function Turn({ message, selectedId, onSelect }: TurnProps) {
 type ConversationProps = {
   messages: Message[];
   usage: Usage;
-  sample: boolean;
   selectedId: string | null;
   onSelect: (assetId: string) => void;
   onResize: () => void;
 };
 
 /** The middle column: top bar, the messages (scrolling inside the panel from 768 px), and the composer. */
-export function Conversation({ messages, usage, sample, selectedId, onSelect, onResize }: ConversationProps) {
+export function Conversation({ messages, usage, selectedId, onSelect, onResize }: ConversationProps) {
   const scrollRef = useRef<HTMLOListElement>(null);
 
   // Open at the newest message, like any chat.
@@ -90,7 +97,7 @@ export function Conversation({ messages, usage, sample, selectedId, onSelect, on
   return (
     <Panel label="Conversation" inset="frame" className="md:min-h-0">
       <CornerFrame corners={["tr", "bl", "br"]} className="flex h-full flex-col gap-4 pb-5 pt-0.5 md:gap-5 md:px-0.5 md:pb-7">
-        <ConversationTopBar sample={sample} />
+        <ConversationTopBar />
         <ol ref={scrollRef} className="flex flex-col gap-8 py-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-3.5 md:py-6">
           {messages.map((message) => (
             <Turn key={message.id} message={message} selectedId={selectedId} onSelect={onSelect} />

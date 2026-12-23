@@ -18,9 +18,9 @@ const variationChoices = [2, 3, 4];
 /**
  * A new chat before its first prompt: a welcome line, the product photo, how many
  * variations, and the prompt. The photo stays in the browser; Generate is disabled
- * until the database plan connects it.
+ * until uploads and generating are built.
  */
-export function EmptyStudio({ usage, sample }: { usage: Usage; sample: boolean }) {
+export function EmptyStudio({ usage }: { usage: Usage }) {
   const [variations, setVariations] = useState(Math.min(3, usage.maxVariations));
   const photoInput = useRef<HTMLInputElement>(null);
   const options = variationChoices.map((count) => ({ value: String(count), label: String(count), disabled: count > usage.maxVariations }));
@@ -29,7 +29,7 @@ export function EmptyStudio({ usage, sample }: { usage: Usage; sample: boolean }
     <>
       <Panel label="New chat" inset="frame" className="md:min-h-0">
         <CornerFrame corners={["tr", "bl", "br"]} className="flex h-full flex-col gap-4 pb-5 pt-0.5 md:gap-5 md:px-0.5 md:pb-7">
-          <ConversationTopBar sample={sample} />
+          <ConversationTopBar />
           <div className="flex flex-col gap-6 py-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-3.5 md:py-6">
             <MessageBubble from="assistant">Upload a product photo, then describe the ad you want.</MessageBubble>
             <div className="flex flex-col gap-5 md:ml-14">

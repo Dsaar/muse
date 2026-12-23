@@ -14,6 +14,10 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
   const chats = useChats();
   const { chatId } = useParams<{ chatId?: string }>();
 
+  if (chats === null) {
+    return <p className="py-6 font-mono text-code uppercase text-ink-subtle">Couldn&apos;t load chats</p>;
+  }
+
   if (chats.length === 0) {
     return <p className="py-6 font-mono text-code uppercase text-ink-subtle">No chats yet</p>;
   }
@@ -43,7 +47,7 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
               tone="bare"
               icon={Ellipsis}
               label={`Options for ${chat.title}`}
-              title="Rename and delete come with the database"
+              title="Rename and delete come later"
               disabled
               className="absolute right-0 top-1/2 -translate-y-1/2"
             />
