@@ -28,12 +28,12 @@ npm run dev                            # starts the app on localhost port 3000
 npm run lint
 npm run typecheck                      # tsc --noEmit
 npm run build
-npx prisma contract emit               # after any change to the contract
+npm run db:emit                        # prisma contract emit, after any change to the contract (npm run build runs it first)
 npx prisma migration plan --name <what>   # plan a migration from the contract, then commit it
 npx prisma db migrate                  # apply the committed migrations
 npx prisma migration status            # check what is applied
 npx prisma@prev studio --url "$DATABASE_URL"   # browse the data, from a folder outside the project (Prisma 8 has no Studio)
-npx tsx prisma/seed.ts                 # dev sample chats (added with the database)
+npx tsx prisma/seed.ts --user <clerkUserId>   # dev sample chats for one account, plus one foreign chat; idempotent, never in production
 npm run check:auth                     # prove every route handler and server action starts with requireUserId()
 npm run check:uploads                  # prove Cloudinary refuses unsigned access and access from another user (added with uploads)
 npm run setup:cloudinary               # create or fix the results upload preset (added with the first real ads)
@@ -60,7 +60,7 @@ Each kind of data has one source of truth. Ask before moving a responsibility.
 
 - **Identity.** Clerk owns it, with the themed `<SignIn />` and `<SignUp />`. `proxy.ts` is the optimistic gate with an allow list (`/sign-in`, `/sign-up`, `/pricing`, and `/design-system` in dev), a plain path check because `createRouteMatcher` is deprecated in `@clerk/nextjs` 7. Signed out, pages redirect to sign in and `/api/*` gets 401 JSON (plan 03). `requireUserId()` in `lib/auth.ts` is the real check. It goes on the first line of every route handler and server action, and of the async component inside `<Suspense>` in pages and layouts, because Cache Components needs session reads there. A thin `User` row (its id is the Clerk user id) is inserted with the first write, for foreign keys. Never copy email, name or plan.
 - **Plans.** Clerk Billing owns them. The plans are `free` and `pro`, and the Pro features are `four_variations`, `hd_download` and `full_history`. `lib/entitlements.ts` is the only code that knows plan keys, and it turns `has()` into numbers from `lib/plans.ts`. Everything else asks for entitlements.
-- **Data.** Postgres through Prisma 8, and not MongoDB, because the data is relational and credits need transactions, foreign keys and check constraints. The contract is `prisma/contract.prisma` and migrations are in `migrations/` (committed, and never edited once applied). There is one client, in `prisma/db.ts`. Queries live in `lib/data/`, and every function takes `userId`. Until the database plan, `lib/data/studio.ts` reads a read-only sample in `lib/data/sample/`, hands its chats to whichever user is signed in, and nothing else imports it (plans 02, 03). The agreed model is `docs/data-model.md`. Change it only with the user, and with a migration.
+- **Data.** Postgres through Prisma 8, and not MongoDB, because the data is relational and credits need transactions, foreign keys and check constraints. The contract is `prisma/contract.prisma` and migrations are in `migrations/` (committed, and never edited once applied). There is one client, in `prisma/db.ts`. Queries live in `lib/data/`, and every function takes `userId`. `lib/data/studio.ts` reads Postgres, and image URLs come only from `lib/data/images.ts` (seeded `dev-samples/` ids point at local files until the uploads plan) (plan 04). The agreed model is `docs/data-model.md`. Change it only with the user, and with a migration.
 - **Images.** Cloudinary makes and stores every pixel. All calls are in `lib/cloudinary/`, and jobs only call its start, check and find. There is no fake image provider.
 - **Jobs.** `lib/jobs/` claims, starts, completes, fails and sweeps, and once billing is built it also reserves (the message first, then a conditional charge). The `Generation` table is the queue, and `CreditEntry` is the credit ledger, written in the same transaction as each charge and refund (so grants and support refunds have a home). Jobs run in `after()` once the transaction commits and check Cloudinary every 2 s, and the studio polls a narrow route per message every 2 s.
 - **Actions.** `lib/actions/` maps each pill to its provider call and credit cost.
@@ -79,7 +79,7 @@ Correctness rests on these. Never break one without asking. Every plan says whic
 6. **Asset pixels are immutable.** Edits create a new `Asset` with `parentId`. Only cheap presentation data changes in place, which means `Chat.selectedAssetId` and an asset's headline.
 7. **Derive cheap, store expensive.** Crops, headlines and formats are signed URLs. Generative fill and upscale run once as jobs and are stored, with at most one live job per source image and action.
 8. **Deterministic public IDs.** Results live at `generations/<generationId>`, so a retry or the sweeper finds what already exists.
-9. **Validate at every boundary** with zod. That covers actions, route handlers, provider responses and model output.
+9. **Validate at every boundary** with zod. That covers actions, route handlers, provider responses and model output. Ids in URLs are UUIDs, checked in `lib/studio/params.ts`, so a malformed one is a 404 or 400 and never reaches Postgres.
 10. **Every external call has a timeout.** Retry only idempotent calls, and never send the start of a paid task again. An unknown start looks for its result until the deadline, then completes or refunds.
 
 ## Cost safety
@@ -114,12 +114,13 @@ Designs arrive as images attached to the prompt. Pages match them in layout, spa
 - **Prisma 8.** The contract file must start with `// use prisma-8`, or `contract emit` skips it silently. Run `npx prisma contract emit` after every change. There is no `PrismaClient` and no driver adapter, and queries go through `db.orm`. The config file is `prisma.config.ts`, and it starts with `import "dotenv/config"`.
 - **Prisma in dev.** Keep one client on `globalThis`, or hot reload opens new connections.
 - **Migrations.** `migrate dev`, `migrate deploy`, `migrate reset` and `db push` do not exist in Prisma 8. Plan with `migration plan`, apply with `db migrate`, and trust `npx prisma migration status` for what is applied. `db update` changes the database straight from the contract without a migration file, so never use it.
-- **Check constraints and partial indexes.** Write them in the contract (`@@check`, and `where` on `@@index`), then read the planned migration SQL to confirm they are there.
+- **Check constraints and partial indexes.** Write them in the contract (`@@check`, and `where` on `@@index`), then read the planned migration SQL to confirm they are there. A composite `onDelete: SetNull` is refused (it would null the key's other columns too), so links inside a chat are `NO ACTION`, which lets a chat's cascade delete the whole tree in one statement.
 - **No increment.** Prisma 8 has no `{ increment: n }`, so the conditional charge (`used + cost <= limit`) is one raw SQL statement through `db.raw.sql`, inside the transaction.
-- **Prisma errors.** There are no P2002 style codes. A unique violation has `error.sqlState` 23505. Foreign key (23503) and check (23514) are Postgres's own codes, so confirm they arrive the same way.
-- **Seed and Studio.** Prisma 8 has no seed command and no Studio. Seed with a plain script that imports `db`, and browse data with Prisma 7's Studio from outside the project.
+- **Prisma errors.** There are no P2002 style codes. A unique violation has `error.sqlState` 23505. Foreign key (23503) and check (23514) arrive on `error.sqlState` too (confirmed in plan 04).
+- **Seed and Studio.** Prisma 8 has no seed command and no Studio. Seed with a plain script that imports `db`, and browse data with Prisma 7's Studio from outside the project. The package isn't ESM, so `tsx` scripts use an async `main()`, not top-level await, and end with `db.close()`.
 - **Prisma Postgres URLs.** Use `postgres://…`. The `prisma+postgres://accelerate…` URLs are retired on 1 Dec 2026. A database from `npx create-db` is deleted after 24 hours unless you claim it.
-- **Cache Components and the clock.** Call `await io()` (from `next/cache`) before `new Date()`, `Math.random()` or `randomUUID()` in server code, inside a Suspense boundary. Reading cookies first isn't enough, because with partial prefetching they resolve during runtime prerendering.
+- **Cache Components and the clock.** Call `await io()` (from `next/cache`) before `new Date()`, `Math.random()` or `randomUUID()` in server code, inside a Suspense boundary. Reading cookies first isn't enough, because with partial prefetching they resolve during runtime prerendering. Prisma's runtime calls `randomUUID()` on every query, so every data function awaits `io()` before its first query.
+- **Data reads in layouts.** An error thrown in a layout skips that segment's `error.tsx` and shows Next's bare error page. A layout's read catches and degrades (the chat list shows "Couldn't load chats", the header drops its credits), so the page's error state can show.
 - **Not found under streaming.** A page's `notFound()` inside Suspense keeps status 200 and adds `noindex`, so missing and not yours still look the same. Route handlers return the real 404.
 - **Route types.** If `tsc` rejects a new route in `PageProps` or `LayoutProps`, run `npx next typegen`, because the dev server may not have regenerated them.
 - **Image Generation.** It uses `image_to_image`, `"async": true`, one image per request, takes 20 to 40 s, and refers to the photo by its `asset_id`. It ignores the preset's `type`, so results land as public `upload` and the job renames them to `authenticated`. A repeat start to the same public id bills again. A key without upload permission returns a temporary image, which counts as a failure. A 403 "no active subscription" means the add on was never activated.
