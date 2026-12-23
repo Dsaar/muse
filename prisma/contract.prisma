@@ -1,0 +1,196 @@
+// use prisma-8
+
+capabilities {
+  +postgres18
+  +postgresDriver
+}
+
+enum MessageKind {
+  @@type("pg/text@1")
+  generate   = "generate"
+  edit       = "edit"
+  background = "background"
+  remove     = "remove"
+  fill169    = "fill169"
+}
+
+enum GenerationStatus {
+  @@type("pg/text@1")
+  queued    = "queued"
+  running   = "running"
+  succeeded = "succeeded"
+  failed    = "failed"
+}
+
+enum AssetKind {
+  @@type("pg/text@1")
+  upload    = "upload"
+  generated = "generated"
+}
+
+enum AssetFormat {
+  @@type("pg/text@1")
+  jpg  = "jpg"
+  png  = "png"
+  webp = "webp"
+}
+
+enum CreditReason {
+  @@type("pg/text@1")
+  charge     = "charge"
+  refund     = "refund"
+  grant      = "grant"
+  adjustment = "adjustment"
+}
+
+model User {
+  id        String    @id
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  chats         Chat[]
+  usage         Usage[]
+  creditEntries CreditEntry[]
+  generations   Generation[]
+}
+
+model Chat {
+  id              Uuid      @id @onCreate(uuid(7))
+  userId          String
+  title           String
+  selectedAssetId Uuid?
+  createdAt       DateTime  @default(now())
+  lastActivityAt  DateTime  @default(now())
+  deletedAt       DateTime?
+
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  selectedAsset Asset?    @relation("ChatSelectedAsset", fields: [id, selectedAssetId], references: [chatId, id], onDelete: NoAction)
+  messages      Message[]
+  assets        Asset[]   @relation("ChatAssets")
+
+  @@unique([id, userId])
+  @@index([userId, sort(lastActivityAt, Desc)], where: sql`"deletedAt" IS NULL`)
+  @@check(expression: sql`char_length(title) BETWEEN 1 AND 60`, name: "chat_title_length")
+}
+
+model Message {
+  id             Uuid        @id @onCreate(uuid(7))
+  userId         String
+  chatId         Uuid
+  kind           MessageKind
+  prompt         String?
+  sourceAssetId  Uuid
+  variationCount Int(storage: int2)
+  idempotencyKey String
+  createdAt      DateTime    @default(now())
+
+  chat        Chat         @relation(fields: [chatId, userId], references: [id, userId], onDelete: Cascade)
+  sourceAsset Asset        @relation("MessageSource", fields: [chatId, sourceAssetId], references: [chatId, id], onDelete: NoAction)
+  generations Generation[]
+
+  @@unique([id, userId])
+  @@unique([userId, idempotencyKey])
+  @@index([sourceAssetId], unique: true, where: sql`kind = 'fill169'`, name: "message_fill169_once")
+  @@index([chatId, createdAt])
+  @@check(expression: sql`prompt IS NULL OR char_length(prompt) <= 500`, name: "message_prompt_length")
+  @@check(expression: sql`(kind IN ('generate', 'edit', 'remove') AND prompt IS NOT NULL) OR kind = 'background' OR (kind = 'fill169' AND prompt IS NULL)`, name: "message_prompt_by_kind")
+  @@check(expression: sql`"variationCount" BETWEEN 1 AND 4 AND (kind = 'generate' OR "variationCount" = 1)`, name: "message_variation_count")
+}
+
+model Generation {
+  id             Uuid             @id @onCreate(uuid(7))
+  userId         String
+  messageId      Uuid
+  slot           Int(storage: int2)
+  retryOfId      Uuid?            @unique
+  status         GenerationStatus
+  cost           Int(storage: int2)
+  idempotencyKey String           @unique
+  providerTaskId String?
+  errorCode      String?
+  errorMessage   String?
+  createdAt      DateTime         @default(now())
+  startedAt      DateTime?
+  finishedAt     DateTime?
+
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message       Message       @relation(fields: [messageId, userId], references: [id, userId], onDelete: Cascade)
+  retryOf       Generation?   @relation("GenerationRetry", fields: [retryOfId], references: [id], onDelete: NoAction)
+  retry         Generation?   @relation("GenerationRetry")
+  asset         Asset?        @relation("AssetGeneration")
+  creditEntries CreditEntry[]
+
+  @@index([status, startedAt], where: sql`status IN ('queued', 'running')`, name: "generation_sweep")
+  @@check(expression: sql`slot BETWEEN 1 AND 4`, name: "generation_slot_range")
+  @@check(expression: sql`cost >= 0`, name: "generation_cost_nonnegative")
+  @@check(expression: sql`status <> 'queued' OR "startedAt" IS NULL`, name: "generation_queued_not_started")
+  @@check(expression: sql`("finishedAt" IS NOT NULL) = (status IN ('succeeded', 'failed'))`, name: "generation_finished_when_final")
+  @@check(expression: sql`status = 'failed' OR ("errorCode" IS NULL AND "errorMessage" IS NULL)`, name: "generation_error_only_failed")
+  @@check(expression: sql`"errorMessage" IS NULL OR char_length("errorMessage") <= 500`, name: "generation_error_message_length")
+}
+
+model Asset {
+  id                Uuid        @id @onCreate(uuid(7))
+  userId            String
+  chatId            Uuid
+  kind              AssetKind
+  generationId      Uuid?       @unique
+  parentId          Uuid?
+  publicId          String      @unique
+  cloudinaryAssetId String      @unique
+  version           Int
+  width             Int
+  height            Int
+  format            AssetFormat
+  bytes             Int
+  headline          String?
+  originalFilename  String?
+  createdAt         DateTime    @default(now())
+
+  chat       Chat        @relation("ChatAssets", fields: [chatId, userId], references: [id, userId], onDelete: Cascade)
+  generation Generation? @relation("AssetGeneration", fields: [generationId], references: [id], onDelete: NoAction)
+  parent     Asset?      @relation("AssetTree", fields: [chatId, parentId], references: [chatId, id], onDelete: NoAction)
+  children   Asset[]     @relation("AssetTree")
+  selectedBy Chat[]      @relation("ChatSelectedAsset")
+  sourceOf   Message[]   @relation("MessageSource")
+
+  @@unique([chatId, id])
+  @@index([chatId], unique: true, where: sql`kind = 'upload'`, name: "asset_one_upload_per_chat")
+  @@check(expression: sql`(kind = 'generated') = ("generationId" IS NOT NULL)`, name: "asset_generation_iff_generated")
+  @@check(expression: sql`(kind = 'upload') = ("parentId" IS NULL)`, name: "asset_parent_iff_result")
+  @@check(expression: sql`width > 0 AND height > 0`, name: "asset_dimensions_positive")
+  @@check(expression: sql`kind <> 'upload' OR bytes <= 10485760`, name: "asset_upload_max_bytes")
+  @@check(expression: sql`headline IS NULL OR char_length(headline) BETWEEN 1 AND 80`, name: "asset_headline_length")
+  @@check(expression: sql`"originalFilename" IS NULL OR (kind = 'upload' AND char_length("originalFilename") <= 255)`, name: "asset_original_filename")
+}
+
+model Usage {
+  userId      String
+  periodStart Date
+  used        Int    @default(0)
+  granted     Int    @default(0)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, periodStart])
+  @@check(expression: sql`used >= 0 AND granted >= 0`, name: "usage_nonnegative")
+}
+
+model CreditEntry {
+  id           Uuid         @id @onCreate(uuid(7))
+  userId       String
+  periodStart  Date
+  reason       CreditReason
+  delta        Int
+  generationId Uuid?
+  note         String?
+  createdAt    DateTime     @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  generation Generation? @relation(fields: [generationId], references: [id], onDelete: SetNull)
+
+  @@index([generationId, reason], unique: true, where: sql`"generationId" IS NOT NULL`, name: "credit_entry_once_per_job")
+  @@index([userId, periodStart])
+  @@check(expression: sql`note IS NULL OR char_length(note) <= 200`, name: "credit_entry_note_length")
+  @@check(expression: sql`(reason = 'charge' AND delta > 0) OR (reason = 'refund' AND delta < 0) OR (reason = 'grant' AND delta > 0 AND note IS NOT NULL) OR (reason = 'adjustment' AND delta <> 0 AND note IS NOT NULL)`, name: "credit_entry_reason_rules")
+}

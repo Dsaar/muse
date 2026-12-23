@@ -1,0 +1,2601 @@
+{
+  "formatVersion": 1,
+  "targetFamily": "sql",
+  "target": "postgres",
+  "profileHash": "920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7",
+  "roots": {
+    "Asset": {
+      "model": "Asset",
+      "namespace": "public"
+    },
+    "Chat": {
+      "model": "Chat",
+      "namespace": "public"
+    },
+    "CreditEntry": {
+      "model": "CreditEntry",
+      "namespace": "public"
+    },
+    "Generation": {
+      "model": "Generation",
+      "namespace": "public"
+    },
+    "Message": {
+      "model": "Message",
+      "namespace": "public"
+    },
+    "Usage": {
+      "model": "Usage",
+      "namespace": "public"
+    },
+    "User": {
+      "model": "User",
+      "namespace": "public"
+    }
+  },
+  "domain": {
+    "namespaces": {
+      "public": {
+        "enum": {
+          "AssetFormat": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "jpg",
+                "value": "jpg"
+              },
+              {
+                "name": "png",
+                "value": "png"
+              },
+              {
+                "name": "webp",
+                "value": "webp"
+              }
+            ]
+          },
+          "AssetKind": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "upload",
+                "value": "upload"
+              },
+              {
+                "name": "generated",
+                "value": "generated"
+              }
+            ]
+          },
+          "CreditReason": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "charge",
+                "value": "charge"
+              },
+              {
+                "name": "refund",
+                "value": "refund"
+              },
+              {
+                "name": "grant",
+                "value": "grant"
+              },
+              {
+                "name": "adjustment",
+                "value": "adjustment"
+              }
+            ]
+          },
+          "GenerationStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "queued",
+                "value": "queued"
+              },
+              {
+                "name": "running",
+                "value": "running"
+              },
+              {
+                "name": "succeeded",
+                "value": "succeeded"
+              },
+              {
+                "name": "failed",
+                "value": "failed"
+              }
+            ]
+          },
+          "MessageKind": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "generate",
+                "value": "generate"
+              },
+              {
+                "name": "edit",
+                "value": "edit"
+              },
+              {
+                "name": "background",
+                "value": "background"
+              },
+              {
+                "name": "remove",
+                "value": "remove"
+              },
+              {
+                "name": "fill169",
+                "value": "fill169"
+              }
+            ]
+          }
+        },
+        "models": {
+          "Asset": {
+            "fields": {
+              "bytes": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "chatId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "cloudinaryAssetId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "format": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "AssetFormat",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "generationId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "headline": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "height": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "AssetKind",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "originalFilename": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "parentId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "publicId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "version": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "width": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "chat": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "chatId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Chat",
+                  "namespace": "public"
+                }
+              },
+              "children": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "chatId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "chatId",
+                    "parentId"
+                  ]
+                },
+                "to": {
+                  "model": "Asset",
+                  "namespace": "public"
+                }
+              },
+              "generation": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "generationId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Generation",
+                  "namespace": "public"
+                }
+              },
+              "parent": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "chatId",
+                    "parentId"
+                  ],
+                  "targetFields": [
+                    "chatId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Asset",
+                  "namespace": "public"
+                }
+              },
+              "selectedBy": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "chatId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "selectedAssetId"
+                  ]
+                },
+                "to": {
+                  "model": "Chat",
+                  "namespace": "public"
+                }
+              },
+              "sourceOf": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "chatId",
+                    "id"
+                  ],
+                  "targetFields": [
+                    "chatId",
+                    "sourceAssetId"
+                  ]
+                },
+                "to": {
+                  "model": "Message",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "bytes": {
+                  "column": "bytes"
+                },
+                "chatId": {
+                  "column": "chatId"
+                },
+                "cloudinaryAssetId": {
+                  "column": "cloudinaryAssetId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "format": {
+                  "column": "format"
+                },
+                "generationId": {
+                  "column": "generationId"
+                },
+                "headline": {
+                  "column": "headline"
+                },
+                "height": {
+                  "column": "height"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "kind": {
+                  "column": "kind"
+                },
+                "originalFilename": {
+                  "column": "originalFilename"
+                },
+                "parentId": {
+                  "column": "parentId"
+                },
+                "publicId": {
+                  "column": "publicId"
+                },
+                "userId": {
+                  "column": "userId"
+                },
+                "version": {
+                  "column": "version"
+                },
+                "width": {
+                  "column": "width"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Asset"
+            }
+          },
+          "Chat": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "deletedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "lastActivityAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "selectedAssetId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "title": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "assets": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "chatId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Asset",
+                  "namespace": "public"
+                }
+              },
+              "messages": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "chatId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Message",
+                  "namespace": "public"
+                }
+              },
+              "selectedAsset": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id",
+                    "selectedAssetId"
+                  ],
+                  "targetFields": [
+                    "chatId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Asset",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "deletedAt": {
+                  "column": "deletedAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "lastActivityAt": {
+                  "column": "lastActivityAt"
+                },
+                "selectedAssetId": {
+                  "column": "selectedAssetId"
+                },
+                "title": {
+                  "column": "title"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Chat"
+            }
+          },
+          "CreditEntry": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "delta": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "generationId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "note": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "periodStart": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/date-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "reason": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "CreditReason",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "generation": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "generationId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Generation",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "delta": {
+                  "column": "delta"
+                },
+                "generationId": {
+                  "column": "generationId"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "note": {
+                  "column": "note"
+                },
+                "periodStart": {
+                  "column": "periodStart"
+                },
+                "reason": {
+                  "column": "reason"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "CreditEntry"
+            }
+          },
+          "Generation": {
+            "fields": {
+              "cost": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int2@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "errorCode": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "errorMessage": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "finishedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "idempotencyKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "messageId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "providerTaskId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "retryOfId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "slot": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int2@1",
+                  "kind": "scalar"
+                }
+              },
+              "startedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "GenerationStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "asset": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "generationId"
+                  ]
+                },
+                "to": {
+                  "model": "Asset",
+                  "namespace": "public"
+                }
+              },
+              "creditEntries": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "generationId"
+                  ]
+                },
+                "to": {
+                  "model": "CreditEntry",
+                  "namespace": "public"
+                }
+              },
+              "message": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "messageId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Message",
+                  "namespace": "public"
+                }
+              },
+              "retry": {
+                "cardinality": "1:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "retryOfId"
+                  ]
+                },
+                "to": {
+                  "model": "Generation",
+                  "namespace": "public"
+                }
+              },
+              "retryOf": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "retryOfId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Generation",
+                  "namespace": "public"
+                }
+              },
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "cost": {
+                  "column": "cost"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "errorCode": {
+                  "column": "errorCode"
+                },
+                "errorMessage": {
+                  "column": "errorMessage"
+                },
+                "finishedAt": {
+                  "column": "finishedAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "idempotencyKey": {
+                  "column": "idempotencyKey"
+                },
+                "messageId": {
+                  "column": "messageId"
+                },
+                "providerTaskId": {
+                  "column": "providerTaskId"
+                },
+                "retryOfId": {
+                  "column": "retryOfId"
+                },
+                "slot": {
+                  "column": "slot"
+                },
+                "startedAt": {
+                  "column": "startedAt"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Generation"
+            }
+          },
+          "Message": {
+            "fields": {
+              "chatId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "idempotencyKey": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "kind": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "MessageKind",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "prompt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "sourceAssetId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "variationCount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int2@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "chat": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "chatId",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Chat",
+                  "namespace": "public"
+                }
+              },
+              "generations": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id",
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "messageId",
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Generation",
+                  "namespace": "public"
+                }
+              },
+              "sourceAsset": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "chatId",
+                    "sourceAssetId"
+                  ],
+                  "targetFields": [
+                    "chatId",
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Asset",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "chatId": {
+                  "column": "chatId"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "idempotencyKey": {
+                  "column": "idempotencyKey"
+                },
+                "kind": {
+                  "column": "kind"
+                },
+                "prompt": {
+                  "column": "prompt"
+                },
+                "sourceAssetId": {
+                  "column": "sourceAssetId"
+                },
+                "userId": {
+                  "column": "userId"
+                },
+                "variationCount": {
+                  "column": "variationCount"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Message"
+            }
+          },
+          "Usage": {
+            "fields": {
+              "granted": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "periodStart": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/date-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "used": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "granted": {
+                  "column": "granted"
+                },
+                "periodStart": {
+                  "column": "periodStart"
+                },
+                "used": {
+                  "column": "used"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "Usage"
+            }
+          },
+          "User": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "deletedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "chats": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Chat",
+                  "namespace": "public"
+                }
+              },
+              "creditEntries": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "CreditEntry",
+                  "namespace": "public"
+                }
+              },
+              "generations": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Generation",
+                  "namespace": "public"
+                }
+              },
+              "usage": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Usage",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "deletedAt": {
+                  "column": "deletedAt"
+                },
+                "id": {
+                  "column": "id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "User"
+            }
+          }
+        }
+      }
+    }
+  },
+  "storage": {
+    "namespaces": {
+      "public": {
+        "entries": {
+          "table": {
+            "Asset": {
+              "checks": [
+                {
+                  "expression": "\"format\" IN ('jpg', 'png', 'webp')",
+                  "name": "Asset_format_check_3fe16ede",
+                  "prefix": "Asset_format_check"
+                },
+                {
+                  "expression": "\"kind\" IN ('upload', 'generated')",
+                  "name": "Asset_kind_check_bf75e2dc",
+                  "prefix": "Asset_kind_check"
+                },
+                {
+                  "expression": "width > 0 AND height > 0",
+                  "name": "asset_dimensions_positive_fe14e3b9",
+                  "prefix": "asset_dimensions_positive"
+                },
+                {
+                  "expression": "(kind = 'generated') = (\"generationId\" IS NOT NULL)",
+                  "name": "asset_generation_iff_generated_8f945b64",
+                  "prefix": "asset_generation_iff_generated"
+                },
+                {
+                  "expression": "headline IS NULL OR char_length(headline) BETWEEN 1 AND 80",
+                  "name": "asset_headline_length_9084b5ae",
+                  "prefix": "asset_headline_length"
+                },
+                {
+                  "expression": "\"originalFilename\" IS NULL OR (kind = 'upload' AND char_length(\"originalFilename\") <= 255)",
+                  "name": "asset_original_filename_f25e9567",
+                  "prefix": "asset_original_filename"
+                },
+                {
+                  "expression": "(kind = 'upload') = (\"parentId\" IS NULL)",
+                  "name": "asset_parent_iff_result_f407f4fa",
+                  "prefix": "asset_parent_iff_result"
+                },
+                {
+                  "expression": "kind <> 'upload' OR bytes <= 10485760",
+                  "name": "asset_upload_max_bytes_66fed72d",
+                  "prefix": "asset_upload_max_bytes"
+                }
+              ],
+              "columns": {
+                "bytes": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "chatId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "cloudinaryAssetId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "format": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "AssetFormat",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "generationId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "headline": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "height": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "kind": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "AssetKind",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "originalFilename": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "parentId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "publicId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "version": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "width": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Asset_chatId_parentId_idx_6b3082c2"
+                  },
+                  "source": {
+                    "columns": [
+                      "chatId",
+                      "parentId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Asset"
+                  },
+                  "target": {
+                    "columns": [
+                      "chatId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Asset"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "Asset_chatId_userId_idx_78a5fc80"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "chatId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Asset"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Chat"
+                  }
+                },
+                {
+                  "index": {
+                    "unique": [
+                      "generationId"
+                    ]
+                  },
+                  "source": {
+                    "columns": [
+                      "generationId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Asset"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Generation"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "chatId",
+                    "parentId"
+                  ],
+                  "name": "Asset_chatId_parentId_idx_6b3082c2",
+                  "prefix": "Asset_chatId_parentId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "chatId",
+                    "userId"
+                  ],
+                  "name": "Asset_chatId_userId_idx_78a5fc80",
+                  "prefix": "Asset_chatId_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "chatId"
+                  ],
+                  "name": "asset_one_upload_per_chat_97125dbd",
+                  "prefix": "asset_one_upload_per_chat",
+                  "unique": true,
+                  "where": "kind = 'upload'"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "chatId",
+                    "id"
+                  ]
+                },
+                {
+                  "columns": [
+                    "cloudinaryAssetId"
+                  ]
+                },
+                {
+                  "columns": [
+                    "generationId"
+                  ]
+                },
+                {
+                  "columns": [
+                    "publicId"
+                  ]
+                }
+              ]
+            },
+            "Chat": {
+              "checks": [
+                {
+                  "expression": "char_length(title) BETWEEN 1 AND 60",
+                  "name": "chat_title_length_df42cc50",
+                  "prefix": "chat_title_length"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "deletedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "lastActivityAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "selectedAssetId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "title": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Chat_id_selectedAssetId_idx_dd1b1d09"
+                  },
+                  "source": {
+                    "columns": [
+                      "id",
+                      "selectedAssetId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Chat"
+                  },
+                  "target": {
+                    "columns": [
+                      "chatId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Asset"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "Chat_userId_idx_a489d58a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Chat"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "id",
+                    "selectedAssetId"
+                  ],
+                  "name": "Chat_id_selectedAssetId_idx_dd1b1d09",
+                  "prefix": "Chat_id_selectedAssetId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "Chat_userId_idx_a489d58a",
+                  "prefix": "Chat_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    {
+                      "direction": "desc",
+                      "name": "lastActivityAt"
+                    }
+                  ],
+                  "name": "Chat_userId_lastActivityAt_idx_714e69bd",
+                  "prefix": "Chat_userId_lastActivityAt_idx",
+                  "unique": false,
+                  "where": "\"deletedAt\" IS NULL"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "id",
+                    "userId"
+                  ]
+                }
+              ]
+            },
+            "CreditEntry": {
+              "checks": [
+                {
+                  "expression": "\"reason\" IN ('charge', 'refund', 'grant', 'adjustment')",
+                  "name": "CreditEntry_reason_check_245c46ba",
+                  "prefix": "CreditEntry_reason_check"
+                },
+                {
+                  "expression": "note IS NULL OR char_length(note) <= 200",
+                  "name": "credit_entry_note_length_3c3cef86",
+                  "prefix": "credit_entry_note_length"
+                },
+                {
+                  "expression": "(reason = 'charge' AND delta > 0) OR (reason = 'refund' AND delta < 0) OR (reason = 'grant' AND delta > 0 AND note IS NOT NULL) OR (reason = 'adjustment' AND delta <> 0 AND note IS NOT NULL)",
+                  "name": "credit_entry_reason_rules_eb4f086b",
+                  "prefix": "credit_entry_reason_rules"
+                }
+              ],
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "delta": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "nullable": false
+                },
+                "generationId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "note": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "periodStart": {
+                  "codecId": "pg/date-string@1",
+                  "dataType": "pg/date",
+                  "nullable": false
+                },
+                "reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "CreditReason",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "CreditEntry_generationId_idx_bba1b6e1"
+                  },
+                  "onDelete": "setNull",
+                  "source": {
+                    "columns": [
+                      "generationId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CreditEntry"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Generation"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "CreditEntry_userId_idx_a489d58a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "CreditEntry"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "generationId"
+                  ],
+                  "name": "CreditEntry_generationId_idx_bba1b6e1",
+                  "prefix": "CreditEntry_generationId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "CreditEntry_userId_idx_a489d58a",
+                  "prefix": "CreditEntry_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "periodStart"
+                  ],
+                  "name": "CreditEntry_userId_periodStart_idx_6ead9c6a",
+                  "prefix": "CreditEntry_userId_periodStart_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "generationId",
+                    "reason"
+                  ],
+                  "name": "credit_entry_once_per_job_bb4a8f99",
+                  "prefix": "credit_entry_once_per_job",
+                  "unique": true,
+                  "where": "\"generationId\" IS NOT NULL"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "Generation": {
+              "checks": [
+                {
+                  "expression": "\"status\" IN ('queued', 'running', 'succeeded', 'failed')",
+                  "name": "Generation_status_check_d0e38641",
+                  "prefix": "Generation_status_check"
+                },
+                {
+                  "expression": "cost >= 0",
+                  "name": "generation_cost_nonnegative_f036e88d",
+                  "prefix": "generation_cost_nonnegative"
+                },
+                {
+                  "expression": "\"errorMessage\" IS NULL OR char_length(\"errorMessage\") <= 500",
+                  "name": "generation_error_message_length_41039835",
+                  "prefix": "generation_error_message_length"
+                },
+                {
+                  "expression": "status = 'failed' OR (\"errorCode\" IS NULL AND \"errorMessage\" IS NULL)",
+                  "name": "generation_error_only_failed_19d2c6fa",
+                  "prefix": "generation_error_only_failed"
+                },
+                {
+                  "expression": "(\"finishedAt\" IS NOT NULL) = (status IN ('succeeded', 'failed'))",
+                  "name": "generation_finished_when_final_48ac90d5",
+                  "prefix": "generation_finished_when_final"
+                },
+                {
+                  "expression": "status <> 'queued' OR \"startedAt\" IS NULL",
+                  "name": "generation_queued_not_started_e14ab5d5",
+                  "prefix": "generation_queued_not_started"
+                },
+                {
+                  "expression": "slot BETWEEN 1 AND 4",
+                  "name": "generation_slot_range_08eafdaa",
+                  "prefix": "generation_slot_range"
+                }
+              ],
+              "columns": {
+                "cost": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "errorCode": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "errorMessage": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "finishedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "idempotencyKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "messageId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "providerTaskId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "retryOfId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "slot": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": false
+                },
+                "startedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "GenerationStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Generation_messageId_userId_idx_afa62db1"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "messageId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Generation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Message"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "Generation_userId_idx_a489d58a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Generation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                },
+                {
+                  "index": {
+                    "unique": [
+                      "retryOfId"
+                    ]
+                  },
+                  "source": {
+                    "columns": [
+                      "retryOfId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Generation"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Generation"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "messageId",
+                    "userId"
+                  ],
+                  "name": "Generation_messageId_userId_idx_afa62db1",
+                  "prefix": "Generation_messageId_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "Generation_userId_idx_a489d58a",
+                  "prefix": "Generation_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    "startedAt"
+                  ],
+                  "name": "generation_sweep_a1faaead",
+                  "prefix": "generation_sweep",
+                  "unique": false,
+                  "where": "status IN ('queued', 'running')"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "idempotencyKey"
+                  ]
+                },
+                {
+                  "columns": [
+                    "retryOfId"
+                  ]
+                }
+              ]
+            },
+            "Message": {
+              "checks": [
+                {
+                  "expression": "\"kind\" IN ('generate', 'edit', 'background', 'remove', 'fill169')",
+                  "name": "Message_kind_check_b4818b71",
+                  "prefix": "Message_kind_check"
+                },
+                {
+                  "expression": "(kind IN ('generate', 'edit', 'remove') AND prompt IS NOT NULL) OR kind = 'background' OR (kind = 'fill169' AND prompt IS NULL)",
+                  "name": "message_prompt_by_kind_92519566",
+                  "prefix": "message_prompt_by_kind"
+                },
+                {
+                  "expression": "prompt IS NULL OR char_length(prompt) <= 500",
+                  "name": "message_prompt_length_8562ffa6",
+                  "prefix": "message_prompt_length"
+                },
+                {
+                  "expression": "\"variationCount\" BETWEEN 1 AND 4 AND (kind = 'generate' OR \"variationCount\" = 1)",
+                  "name": "message_variation_count_2b4ce00c",
+                  "prefix": "message_variation_count"
+                }
+              ],
+              "columns": {
+                "chatId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "idempotencyKey": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "kind": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "MessageKind",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "prompt": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "sourceAssetId": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "variationCount": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Message_chatId_sourceAssetId_idx_8f780e27"
+                  },
+                  "source": {
+                    "columns": [
+                      "chatId",
+                      "sourceAssetId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Message"
+                  },
+                  "target": {
+                    "columns": [
+                      "chatId",
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Asset"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "Message_chatId_userId_idx_78a5fc80"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "chatId",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Message"
+                  },
+                  "target": {
+                    "columns": [
+                      "id",
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Chat"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "chatId",
+                    "createdAt"
+                  ],
+                  "name": "Message_chatId_createdAt_idx_71a5d35d",
+                  "prefix": "Message_chatId_createdAt_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "chatId",
+                    "sourceAssetId"
+                  ],
+                  "name": "Message_chatId_sourceAssetId_idx_8f780e27",
+                  "prefix": "Message_chatId_sourceAssetId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "chatId",
+                    "userId"
+                  ],
+                  "name": "Message_chatId_userId_idx_78a5fc80",
+                  "prefix": "Message_chatId_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "sourceAssetId"
+                  ],
+                  "name": "message_fill169_once_cd6ef4c4",
+                  "prefix": "message_fill169_once",
+                  "unique": true,
+                  "where": "kind = 'fill169'"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "id",
+                    "userId"
+                  ]
+                },
+                {
+                  "columns": [
+                    "userId",
+                    "idempotencyKey"
+                  ]
+                }
+              ]
+            },
+            "Usage": {
+              "checks": [
+                {
+                  "expression": "used >= 0 AND granted >= 0",
+                  "name": "usage_nonnegative_44b218a9",
+                  "prefix": "usage_nonnegative"
+                }
+              ],
+              "columns": {
+                "granted": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "periodStart": {
+                  "codecId": "pg/date-string@1",
+                  "dataType": "pg/date",
+                  "nullable": false
+                },
+                "used": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "Usage_userId_idx_a489d58a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "Usage"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "Usage_userId_idx_a489d58a",
+                  "prefix": "Usage_userId_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "userId",
+                  "periodStart"
+                ]
+              },
+              "uniques": []
+            },
+            "User": {
+              "columns": {
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "deletedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            }
+          },
+          "valueSet": {
+            "AssetFormat": {
+              "kind": "valueSet",
+              "values": [
+                "jpg",
+                "png",
+                "webp"
+              ]
+            },
+            "AssetKind": {
+              "kind": "valueSet",
+              "values": [
+                "upload",
+                "generated"
+              ]
+            },
+            "CreditReason": {
+              "kind": "valueSet",
+              "values": [
+                "charge",
+                "refund",
+                "grant",
+                "adjustment"
+              ]
+            },
+            "GenerationStatus": {
+              "kind": "valueSet",
+              "values": [
+                "queued",
+                "running",
+                "succeeded",
+                "failed"
+              ]
+            },
+            "MessageKind": {
+              "kind": "valueSet",
+              "values": [
+                "generate",
+                "edit",
+                "background",
+                "remove",
+                "fill169"
+              ]
+            }
+          }
+        },
+        "id": "public",
+        "kind": "postgres-schema"
+      }
+    },
+    "storageHash": "d61ee693f343d3e69ac22115694a0f76b8cf254e70ddb4a849b74fcf5d509757"
+  },
+  "execution": {
+    "executionHash": "c3d05dda84d0e93692e5a1a7fabd42b1197cad30fa380c587fc8fc4a8b06d399",
+    "mutations": {
+      "defaults": [
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Asset",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Chat",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "CreditEntry",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Generation",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "Message",
+            "field": "id",
+            "namespace": "public"
+          }
+        }
+      ]
+    }
+  },
+  "requiredCapabilities": [
+    "conn.interactiveTransactions",
+    "db.checkConstraint",
+    "db.defaultInInsert",
+    "db.distinctOn",
+    "db.forKeyShare",
+    "db.forNoKeyUpdate",
+    "db.forShare",
+    "db.forUpdate",
+    "db.fullJoin",
+    "db.indexNullsOrder",
+    "db.insertOnConflictSkip",
+    "db.insertOnConflictTarget",
+    "db.insertOnConflictWithoutTarget",
+    "db.jsonAgg",
+    "db.jsonAggWithoutTruncation",
+    "db.lateral",
+    "db.lockNowait",
+    "db.lockOf",
+    "db.lockSkipLocked",
+    "db.outerReferencesInDerivedTables",
+    "db.returning",
+    "db.rightJoin",
+    "db.scalarList"
+  ],
+  "extensions": {},
+  "meta": {},
+  "_generated": {
+    "warning": "⚠️  GENERATED FILE - DO NOT EDIT",
+    "message": "This file is automatically generated by \"prisma contract emit\".",
+    "regenerate": "To regenerate, run: prisma contract emit"
+  }
+}
