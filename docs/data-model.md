@@ -184,6 +184,7 @@ Every image: the uploaded product photo and every AI result.
 
 ## Rules that span tables
 
+- **Until billing (plan 06).** Generations are stored with `cost = 0`, and nothing writes `Usage` or `CreditEntry`. The charge below goes into the same transactions that queue the jobs (`lib/jobs/queue.ts`), and the refund into `failJob` (`lib/jobs/run.ts`).
 - **Charge.** In the transaction that inserts the Message and its Generations, run one `db.raw.sql` statement: `insert … on conflict (userId, periodStart) do update set used = used + cost where used + cost <= limit + granted returning used`. If no row comes back, roll back, and tell the user how many credits are left. In the same transaction, insert one `charge` CreditEntry per paid job. It is all or nothing, and the variation picker is capped at what is left.
 - **Repeat press.** A 23505 on the message insert returns the existing message and charges nothing.
 - **Refund.** In the same transaction as the compare and set to `failed`, subtract `cost` from `used` in the period of the job's **charge** entry (not the current period), and insert a `refund` entry of `-cost` for that period.

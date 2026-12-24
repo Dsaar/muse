@@ -1,6 +1,6 @@
 # 06 · Real ads: Image Generation with GPT Image 2.5, 2 variations per prompt, live status and retry
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -155,7 +155,7 @@ A signed in user sends a prompt, either as the first prompt of a new chat (with 
     - The generation id must be a UUID (`resultPublicId` checks it), so the check uses a random UUID, not `check-…`.
 - [x] 3. `lib/actions/generate.ts` (model id, `GENERATE_VARIATIONS`, prompt template, seed) and `lib/jobs/` (`queue.ts`: insert a message with its jobs, insert a retry; `run.ts`: claim, start, poll, finish, fail; `recover.ts`: `resumeStuck`, sweep). Also `scripts/sweep.ts` (`npm run sweep`) and `scripts/check-jobs.ts` (`npm run check:jobs`), which proves against the database, with refused starts only: two concurrent `runJob` calls give one start, the same message key twice gives one message, two concurrent retries give one retry, a `failed` job can't be claimed, a stuck queued job is resumed, an overdue running job with no image fails, and every row it makes is deleted. (check: `check:jobs` is all green with 0 generations spent)
 - [x] 4. Actions and route: `createChat` makes the first message and its jobs; add `sendPrompt` and `retryGeneration`; the poll route schedules `resumeStuck`. (check: `npm run check:auth`, `typecheck` and `lint` pass)
-- [ ] 5. UI:
+- [x] 5. UI:
   - The composer's Generate and Send work in chats, are blocked while jobs are in flight, and clear the prompt after sending.
   - The cost line reads "Generate · 2 variations".
   - The picker is locked to 2.
@@ -164,7 +164,7 @@ A signed in user sends a prompt, either as the first prompt of a new chat (with 
   - The opening line for chats without messages becomes "Photo saved. Describe your ad below to make 2 variations."
   - The design system page shows the Retry tile.
   (check: screenshots at 1440 px and 390 px of the design system tiles and a seeded chat with a failed tile; no overflow at 1024 px)
-- [ ] 6. End to end, real (2 generations): a new chat, then watch both tiles go Waiting → Generating → Done, then open the images and inspect the rows. (check: the evidence in Verification)
+- [x] 6. End to end, real (2 generations): a new chat, then watch both tiles go Waiting → Generating → Done, then open the images and inspect the rows. (check: the evidence in Verification)
 
 ## Files
 
@@ -220,8 +220,34 @@ A signed in user sends a prompt, either as the first prompt of a new chat (with 
 
 ## Result
 
-Filled at close-out.
+**Shipped (24 Dec 2026).**
+- A prompt in a new chat or an existing one saves a message and 2 queued jobs in one transaction. Each job then runs after the response: claim, one start with `gpt-image-2.5-flare-edit`, a task check every 2 s, a rename to `authenticated` at `generations/<id>`, and a compare and set to `succeeded` with its Asset row.
+- Tiles move from Waiting to Generating to Done or Failed on their own, and Failed tiles have a working Retry.
+- Stuck jobs recover from the poll route or `npm run sweep`.
+- Nothing is charged (cost 0). The picker is locked to 2, and a chat takes one prompt at a time.
+
+**End to end (real):**
+- A new chat as a `+clerk_test` user: Waiting at 7.6 s, Generating at 10.6 s, both Done at 42.9 s. Each job took about 32 s from start to finish.
+- Both results are `authenticated` 816×1024 png with `parentId` set to the upload. `upload/…` answers 404, the signed URL 200 and the unsigned one 401.
+- A follow-up prompt and Retry were proven in the UI with refused starts (0 cost). Both tiles failed with `provider_refused`, and Retry made one job in slot 1 with `retryOfId` set, which failed the same way.
+
+**Different from the plan:**
+- **The preview follows new results** until the user picks one. The plan kept the old selection, which left a new result showing large with Download disabled. Selection now starts empty and falls back to the saved choice, else the newest prompt's first done variation.
+- **The conversation scrolls to a new turn.** On desktop the new tiles landed below the fold.
+- **Dev sample jobs fail without calling Cloudinary.** Recovery now reaches the seed's queued and running jobs, and their fake asset ids would only be refused anyway.
+- **On phones a failed tile drops its icon,** because a 105 px tile can't fit the icon, label and Retry. Retry uses the button's own `loading` state.
+- **The variation count lives in `lib/plans.ts`,** because `lib/actions/generate.ts` imports `node:crypto`, which can't ship to the browser.
+- **The chat page no longer reads usage,** because the composer stopped counting credits.
+
+**Spent:** 3 real generations, 1 in `check:provider` and 2 end to end, within the budget of 4. The follow-up prompt wasn't run for real. Each image used 5 of the add-on's 50 quota units, so about 31 are left.
+
+**Found, not ours:**
+- A hydration mismatch in the account menu (`components/studio/account-menu.tsx:51`, Clerk's `UserButton` under `ClerkLoaded`) shows as "1 Issue" when Clerk loads before hydration.
+- `prisma/seed.ts` can seed only one account, because its `cloudinaryAssetId` values are fixed and unique.
+- `/design-system` overflows by 76 px at 1024 px, in the type specimen.
+
+**One prompt that would have produced this:** "Generate 2 variations per prompt with Cloudinary Image Generation (`gpt-image-2.5-flare-edit`, 4:5, 1K) from the chat's product photo, in new and existing chats. Rows first (message plus 2 queued jobs, cost 0, no credits until billing), then run each job in after(): claim, start once, poll the task, rename the result to authenticated at generations/<id>, then compare and set. Retry failed tiles as new jobs in the same slot. Recover stuck jobs from the status poll and a sweep script. Lock the picker to 2. Prove it with check:provider (1 real) and check:jobs (refused starts only)."
 
 ## What we learned
 
-Filled at close-out.
+A paid external task is safest as a row before it is a request. Once the job exists in Postgres and every move is a compare and set on its status, double clicks, retried presses, racing runners, crashed servers and late answers all collapse onto the same row and the same deterministic Cloudinary id, so "start at most once" holds without locks around network calls. The provider's quirks only showed up by trying them: an unknown model is accepted and fails later, results land public, and each image costs 5 quota units. A free refused probe and a single real call pinned them down before any app code depended on them.
