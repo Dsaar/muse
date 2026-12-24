@@ -4,9 +4,10 @@ import { useLayoutEffect, useRef } from "react";
 import { cn } from "@/components/ui/cn";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { Panel } from "@/components/ui/panel";
+import { ImageTile } from "@/components/ui/image-tile";
 import { Tag } from "@/components/ui/tag";
 import { assistantLine } from "@/lib/studio/assistant-line";
-import type { Message, MessageKind, Usage } from "@/lib/data/types";
+import type { ImageRef, Message, MessageKind, Usage } from "@/lib/data/types";
 import { Composer } from "./composer";
 import { ConversationTopBar } from "./conversation-top-bar";
 import { MessageBubble } from "./message-bubble";
@@ -73,7 +74,24 @@ function Turn({ message, selectedId, onSelect }: TurnProps) {
   );
 }
 
+/** A chat saved with its photo before anything was generated: the photo, the first prompt as the title, and where things stand. */
+function Opening({ photo, title, savedAt }: { photo: ImageRef; title: string; savedAt: Date }) {
+  return (
+    <li className="flex flex-col gap-6 md:gap-8">
+      <MessageBubble from="user" time={savedAt}>
+        <span className="flex items-center gap-4">
+          <ImageTile src={photo.src} alt={photo.alt} sizes="96px" className="size-24 shrink-0" />
+          <span className="min-w-0">{title}</span>
+        </span>
+      </MessageBubble>
+      <MessageBubble from="assistant">Photo saved. Generating isn&apos;t connected yet.</MessageBubble>
+    </li>
+  );
+}
+
 type ConversationProps = {
+  /** Shown while the chat has no messages yet. */
+  opening: { photo: ImageRef; title: string; savedAt: Date };
   messages: Message[];
   usage: Usage;
   selectedId: string | null;
@@ -82,7 +100,7 @@ type ConversationProps = {
 };
 
 /** The middle column: top bar, the messages (scrolling inside the panel from 768 px), and the composer. */
-export function Conversation({ messages, usage, selectedId, onSelect, onResize }: ConversationProps) {
+export function Conversation({ opening, messages, usage, selectedId, onSelect, onResize }: ConversationProps) {
   const scrollRef = useRef<HTMLOListElement>(null);
 
   // Open at the newest message, like any chat.
@@ -99,6 +117,7 @@ export function Conversation({ messages, usage, selectedId, onSelect, onResize }
       <CornerFrame corners={["tr", "bl", "br"]} className="flex h-full flex-col gap-4 pb-5 pt-0.5 md:gap-5 md:px-0.5 md:pb-7">
         <ConversationTopBar />
         <ol ref={scrollRef} className="flex flex-col gap-8 py-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-3.5 md:py-6">
+          {messages.length === 0 ? <Opening {...opening} /> : null}
           {messages.map((message) => (
             <Turn key={message.id} message={message} selectedId={selectedId} onSelect={onSelect} />
           ))}

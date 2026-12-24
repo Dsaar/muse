@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { startUpload } from "@/app/studio/actions";
+import { useRef, useState, useTransition } from "react";
+import { createChat, startUpload } from "@/app/studio/actions";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { Dropzone, type DropzoneStatus } from "@/components/ui/dropzone";
@@ -61,7 +61,12 @@ function usePhotoUpload() {
     setPhoto(null);
   }
 
-  return { photo, change, retry: () => photo && void send(photo.file) };
+  /** The server couldn't use the stored photo: show why, and let Try again upload it afresh. */
+  function fail(message: string) {
+    if (photo) update(photo.file, { status: { state: "error", message }, uploadId: null });
+  }
+
+  return { photo, change, fail, retry: () => photo && void send(photo.file) };
 }
 
 /**
@@ -71,7 +76,29 @@ function usePhotoUpload() {
 export function EmptyStudio({ usage }: { usage: Usage }) {
   const [variations, setVariations] = useState(Math.min(3, usage.maxVariations));
   const photoInput = useRef<HTMLInputElement>(null);
-  const { photo, change, retry } = usePhotoUpload();
+  const { photo, change, fail, retry } = usePhotoUpload();
+  const [pending, startTransition] = useTransition();
+  const [problem, setProblem] = useState<string | null>(null);
+
+  const blocker = !photo
+    ? "Add a product photo first"
+    : photo.status.state === "uploading"
+      ? "Wait for the photo to finish uploading"
+      : !photo.uploadId
+        ? "Upload the photo again"
+        : null;
+
+  function generate(prompt: string) {
+    if (!photo?.uploadId) return;
+    const input = { uploadId: photo.uploadId, prompt, filename: photo.file.name };
+    setProblem(null);
+    startTransition(async () => {
+      // On success the action redirects to the new chat and never returns.
+      const result = await createChat(input);
+      if (result.startOver) fail(result.error);
+      else setProblem(result.error);
+    });
+  }
   const options = variationChoices.map((count) => ({ value: String(count), label: String(count), disabled: count > usage.maxVariations }));
 
   return (
@@ -90,6 +117,7 @@ export function EmptyStudio({ usage }: { usage: Usage }) {
                 onFileChange={change}
                 status={photo?.status}
                 onRetry={retry}
+                disabled={pending}
               />
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <span className="font-mono text-code uppercase text-ink-muted">
@@ -107,9 +135,22 @@ export function EmptyStudio({ usage }: { usage: Usage }) {
                   </Tag>
                 ) : null}
               </div>
+              {problem ? (
+                <p role="alert" className="text-xs font-medium text-ink">
+                  {problem}
+                </p>
+              ) : null}
             </div>
           </div>
-          <Composer mode="new" usage={usage} variations={variations} onAttach={() => photoInput.current?.click()} />
+          <Composer
+            mode="new"
+            usage={usage}
+            variations={variations}
+            onAttach={() => photoInput.current?.click()}
+            onGenerate={generate}
+            generateBlocker={blocker}
+            pending={pending}
+          />
         </CornerFrame>
       </Panel>
       <PreviewPanel asset={null} pending={null} siblings={[]} format="4:5" resizing={false} className="max-md:hidden" />

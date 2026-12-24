@@ -16,6 +16,14 @@ type StoredImage = { publicId: string; version: number; format: "jpg" | "png" | 
 const PREVIEW_MAX_WIDTH = 1600;
 const THUMB_SIZE = 400;
 
+/**
+ * WebP, named outright. Signed f_auto URLs of authenticated images answer 401 when the
+ * browser's Accept lists image/jxl (Chrome and Safari both do), so f_auto can't be used
+ * here (found in plan 05; npm run check:uploads keeps proving it). Every current browser
+ * shows WebP, and it keeps PNG transparency.
+ */
+const DELIVERY_FORMAT = "f_webp/q_auto";
+
 const devPrefix = "dev-samples/";
 
 /** Dev samples whose design crop for tiles is a separate, smaller file. */
@@ -37,13 +45,13 @@ export function assetImages(asset: StoredImage, alt: string): { full: ImageRef; 
   // c_limit never upscales, so a small photo keeps its own size.
   const scale = Math.min(1, PREVIEW_MAX_WIDTH / asset.width);
   const full = {
-    src: signedImageUrl(asset, `c_limit,w_${PREVIEW_MAX_WIDTH}/f_auto/q_auto`),
+    src: signedImageUrl(asset, `c_limit,w_${PREVIEW_MAX_WIDTH}/${DELIVERY_FORMAT}`),
     width: Math.round(asset.width * scale),
     height: Math.round(asset.height * scale),
     alt,
   };
   const thumb = {
-    src: signedImageUrl(asset, `c_fill,g_auto,h_${THUMB_SIZE},w_${THUMB_SIZE}/f_auto/q_auto`),
+    src: signedImageUrl(asset, `c_fill,g_auto,h_${THUMB_SIZE},w_${THUMB_SIZE}/${DELIVERY_FORMAT}`),
     width: THUMB_SIZE,
     height: THUMB_SIZE,
     alt,

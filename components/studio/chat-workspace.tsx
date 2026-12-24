@@ -59,6 +59,7 @@ export function ChatWorkspace({ chat, usage }: { chat: Chat; usage: Usage }) {
   return (
     <>
       <Conversation
+        opening={{ photo: chat.thumb, title: chat.title, savedAt: chat.updatedAt }}
         messages={chat.messages}
         usage={usage}
         selectedId={selected?.asset.id ?? null}
