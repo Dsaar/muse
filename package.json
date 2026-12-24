@@ -13,7 +13,8 @@
     "check:uploads": "tsx scripts/check-uploads.ts",
     "postinstall": "prisma skills sync || exit 0",
     "db:emit": "prisma contract emit",
-    "setup:cloudinary": "tsx scripts/setup-cloudinary.ts"
+    "setup:cloudinary": "tsx scripts/setup-cloudinary.ts",
+    "check:provider": "tsx scripts/check-provider.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.3",

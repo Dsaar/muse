@@ -141,8 +141,18 @@ A signed in user sends a prompt, either as the first prompt of a new chat (with 
 
 ## Steps
 
-- [ ] 1. `lib/cloudinary/generation.ts`: start, check task, find result, rename to authenticated, all with zod and timeouts. The free probe sends one start with a fake `asset_id`, which must be refused, to confirm the endpoint, Basic auth, that the model id is accepted, and the shape of the error body. `scripts/setup-cloudinary.ts` (`npm run setup:cloudinary`) creates or fixes the `admuse_results` preset. (check: the probe answers 4xx with no task; `setup:cloudinary` run twice reports "created", then "already correct")
-- [ ] 2. `scripts/check-provider.ts` (`npm run check:provider`): it asks y/N, uploads a small fixture photo as `authenticated`, then runs start, task checks, rename and fact read on one real generation. It prints the timings, the task status values, `storage`, format, and any rate limit headers, then deletes both images. Fix the parsers to match. (check: 1 generation spent; the result is `authenticated` at `generations/check-…`; the output is pasted into the plan)
+- [x] 1. `lib/cloudinary/generation.ts`: start, check task, find result, rename to authenticated, all with zod and timeouts. The free probe sends one start with a fake `asset_id`, which must be refused, to confirm the endpoint, Basic auth, that the model id is accepted, and the shape of the error body. `scripts/setup-cloudinary.ts` (`npm run setup:cloudinary`) creates or fixes the `admuse_results` preset. (check: the probe answers 4xx with no task; `setup:cloudinary` run twice reports "created", then "already correct")
+- [x] 2. `scripts/check-provider.ts` (`npm run check:provider`): it asks y/N, uploads a small fixture photo as `authenticated`, then runs start, task checks, rename and fact read on one real generation. It prints the timings, the task status values, `storage`, format, and any rate limit headers, then deletes both images. Fix the parsers to match. (check: 1 generation spent; the result is `authenticated` at `generations/check-…`; the output is pasted into the plan)
+  - **Found in steps 1 and 2 (24 Dec 2026):**
+    - An unknown reference asset is refused at once (422 `MG_00706`).
+    - An unknown **model** is accepted with 202, and its task ends `failed` with no image. So a wrong model id only shows up as failed jobs.
+    - The task statuses are `pending`, `processing`, `completed` and `failed`.
+    - A finished task has `data.result.assets[0].storage` (`type: "upload"`, `storage_type: "managed_asset"`).
+    - The result came back as png at 816×1024 (4:5 at 1K) in 29.9 s.
+    - Renaming to `authenticated` under the same public id works, takes 2.1 s, and leaves `upload/…` answering 404.
+    - Task GETs carry no rate limit headers.
+    - **One image used 5 units of the Image Generation quota.** The account's add-on quota is 50, and 41 were left after this run, so about 8 more images fit in this quota.
+    - The generation id must be a UUID (`resultPublicId` checks it), so the check uses a random UUID, not `check-…`.
 - [ ] 3. `lib/actions/generate.ts` (model id, `GENERATE_VARIATIONS`, prompt template, seed) and `lib/jobs/` (`queue.ts`: insert a message with its jobs, insert a retry; `run.ts`: claim, start, poll, finish, fail; `recover.ts`: `resumeStuck`, sweep). Also `scripts/sweep.ts` (`npm run sweep`) and `scripts/check-jobs.ts` (`npm run check:jobs`), which proves against the database, with refused starts only: two concurrent `runJob` calls give one start, the same message key twice gives one message, two concurrent retries give one retry, a `failed` job can't be claimed, a stuck queued job is resumed, an overdue running job with no image fails, and every row it makes is deleted. (check: `check:jobs` is all green with 0 generations spent)
 - [ ] 4. Actions and route: `createChat` makes the first message and its jobs; add `sendPrompt` and `retryGeneration`; the poll route schedules `resumeStuck`. (check: `npm run check:auth`, `typecheck` and `lint` pass)
 - [ ] 5. UI:
