@@ -14,7 +14,9 @@
     "postinstall": "prisma skills sync || exit 0",
     "db:emit": "prisma contract emit",
     "setup:cloudinary": "tsx scripts/setup-cloudinary.ts",
-    "check:provider": "tsx scripts/check-provider.ts"
+    "check:provider": "tsx scripts/check-provider.ts",
+    "sweep": "tsx scripts/sweep.ts",
+    "check:jobs": "tsx scripts/check-jobs.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.3",

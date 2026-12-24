@@ -4,17 +4,11 @@
  */
 import { io } from "next/cache";
 import type { VerifiedUpload } from "@/lib/cloudinary/uploads";
+import { insertGenerateMessage } from "@/lib/jobs/queue";
 import { db } from "@/prisma/db";
+import { isUniqueViolation } from "./errors";
 
 const TITLE_MAX_LENGTH = 60;
-
-/** Postgres's unique violation. Prisma 8 puts the SQL state on the error (plan 04). */
-function isUniqueViolation(error: unknown): boolean {
-  for (let e: unknown = error; e && typeof e === "object"; e = (e as { cause?: unknown }).cause) {
-    if ((e as { sqlState?: unknown }).sqlState === "23505") return true;
-  }
-  return false;
-}
 
 /** A chat's first title: the prompt on one line, cut to 60 characters. */
 export function titleFromPrompt(prompt: string): string {
@@ -23,18 +17,18 @@ export function titleFromPrompt(prompt: string): string {
 }
 
 /**
- * Saves a new chat with its product photo, in one transaction, and returns the chat id.
- * The photo must already be checked with Cloudinary (findUpload), outside any transaction
- * (invariant 5).
+ * Saves a new chat with its product photo and its first prompt's queued jobs, in one
+ * transaction, and returns the chat id and the jobs to run. The photo must already be
+ * checked with Cloudinary (findUpload), outside any transaction (invariant 5).
  *
  * Idempotent through the photo: Asset.publicId is unique, so a second call for the same
  * upload (a double click, a retry, a crash after commit) rolls back on 23505 and returns
- * the chat that already holds it. Nothing is charged here.
+ * the chat that already holds it, with no new jobs. Nothing is charged yet (plan 06).
  */
 export async function createChatWithUpload(
   userId: string,
-  input: { upload: VerifiedUpload; title: string; originalFilename: string | null },
-): Promise<string> {
+  input: { upload: VerifiedUpload; title: string; originalFilename: string | null; prompt: string; idempotencyKey: string },
+): Promise<{ chatId: string; generationIds: string[] }> {
   await io();
   const { upload, title, originalFilename } = input;
   try {
@@ -42,7 +36,7 @@ export async function createChatWithUpload(
       // The thin User row arrives with the user's first write (AGENTS.md: Identity).
       await tx.execute(tx.raw.sql`INSERT INTO "User" ("id") VALUES (${userId}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
       const chat = await tx.orm.public.Chat.create({ userId, title });
-      await tx.orm.public.Asset.create({
+      const photo = await tx.orm.public.Asset.create({
         userId,
         chatId: chat.id,
         kind: "upload",
@@ -55,12 +49,18 @@ export async function createChatWithUpload(
         bytes: upload.bytes,
         originalFilename,
       });
-      return chat.id;
+      const { generationIds } = await insertGenerateMessage(tx, userId, {
+        chatId: chat.id,
+        sourceAssetId: photo.id,
+        prompt: input.prompt,
+        idempotencyKey: input.idempotencyKey,
+      });
+      return { chatId: chat.id, generationIds };
     });
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     const existing = await db.orm.public.Asset.where({ publicId: upload.publicId, userId }).first();
     if (!existing) throw error;
-    return existing.chatId;
+    return { chatId: existing.chatId, generationIds: [] };
   }
 }

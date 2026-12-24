@@ -7,11 +7,14 @@
  */
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 import { requireUserId } from "@/lib/auth";
 import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
 import { findUpload, signUpload, type UploadTicket } from "@/lib/cloudinary/uploads";
 import { createChatWithUpload, titleFromPrompt } from "@/lib/data/chats";
+import { queuePrompt, queueRetry } from "@/lib/jobs/queue";
+import { runJob, runJobs } from "@/lib/jobs/run";
 import { PROMPT_MAX_LENGTH } from "@/lib/studio/rules";
 
 /**
@@ -24,9 +27,14 @@ export async function startUpload(): Promise<UploadTicket> {
   return signUpload(userId);
 }
 
+const promptSchema = z.string().trim().min(1).max(PROMPT_MAX_LENGTH);
+/** One per press, made by the browser, so a repeat of the same press does nothing new (invariant 3). */
+const idempotencyKeySchema = z.uuid();
+
 const createChatInput = z.object({
   uploadId: z.uuid(),
-  prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
+  prompt: promptSchema,
+  idempotencyKey: idempotencyKeySchema,
   // Only a label to tell products apart; the pixels' facts come from Cloudinary.
   filename: z
     .string()
@@ -38,14 +46,16 @@ const createChatInput = z.object({
 export type CreateChatProblem = { error: string; startOver: boolean };
 
 /**
- * Generate, for now: check with Cloudinary that the uploaded photo is really this user's
- * image, then save the chat with it and open it. Nothing is generated or charged yet (plan 05).
+ * Generate in a new chat: check with Cloudinary that the uploaded photo is really this
+ * user's image, then save the chat, the photo and the first prompt's 2 queued jobs in one
+ * transaction, and open the chat. The jobs run after the response (plan 06). Nothing is
+ * charged yet.
  */
 export async function createChat(input: unknown): Promise<CreateChatProblem> {
   const userId = await requireUserId();
   const parsed = createChatInput.safeParse(input);
   if (!parsed.success) return { error: "Add a photo and a prompt of up to 500 characters.", startOver: false };
-  const { uploadId, prompt, filename } = parsed.data;
+  const { uploadId, prompt, filename, idempotencyKey } = parsed.data;
 
   // The path is rebuilt from the session, so someone else's uploadId points at nothing.
   let found;
@@ -61,13 +71,60 @@ export async function createChat(input: unknown): Promise<CreateChatProblem> {
       : { error: "That photo can't be used. Upload a JPG, PNG or WebP up to 10 MB.", startOver: true };
   }
 
-  const chatId = await createChatWithUpload(userId, {
+  const { chatId, generationIds } = await createChatWithUpload(userId, {
     upload: found.upload,
     title: titleFromPrompt(prompt),
     originalFilename: filename || null,
+    prompt,
+    idempotencyKey,
   });
+  // After the response, and after the commit above (invariant 5). A repeat press queues nothing.
+  if (generationIds.length > 0) after(() => runJobs(userId, generationIds));
 
   // Refresh first, so the sidebar and the usage pill read again (AGENTS.md gotcha).
   refresh();
   redirect(`/studio/${chatId}`);
+}
+
+/** What a chat action tells the composer. */
+export type ChatActionResult = { ok: true } | { ok: false; error: string };
+
+const sendPromptInput = z.object({ chatId: z.uuid(), prompt: promptSchema, idempotencyKey: idempotencyKeySchema });
+
+/**
+ * Generate in a chat the user already has: 2 variations from the chat's product photo.
+ * One prompt at a time per chat; a repeat of the same press returns without new jobs.
+ */
+export async function sendPrompt(input: unknown): Promise<ChatActionResult> {
+  const userId = await requireUserId();
+  const parsed = sendPromptInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Write a prompt of up to 500 characters." };
+
+  const result = await queuePrompt(userId, parsed.data);
+  if (result.kind === "not_found") return { ok: false, error: "This chat isn't available anymore." };
+  if (result.kind === "busy") return { ok: false, error: "Wait for these variations to finish." };
+  if (result.kind === "queued") after(() => runJobs(userId, result.generationIds));
+
+  refresh();
+  return { ok: true };
+}
+
+const retryInput = z.object({ generationId: z.uuid(), idempotencyKey: idempotencyKeySchema });
+
+/** Retry one failed variation: a new job in the same slot. Pressing twice makes one. */
+export async function retryGeneration(input: unknown): Promise<ChatActionResult> {
+  const userId = await requireUserId();
+  const parsed = retryInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Couldn't retry that variation." };
+
+  const result = await queueRetry(userId, parsed.data);
+  if (result.kind === "not_found") return { ok: false, error: "That variation isn't available anymore." };
+  if (result.kind === "not_failed") return { ok: false, error: "Only a failed variation can be retried." };
+  if (result.kind === "queued") {
+    const generationId = result.generationId;
+    after(() => runJob(userId, generationId).catch((error) => console.error(`[job ${generationId}] runner crashed`, error)));
+  }
+
+  refresh();
+  return { ok: true };
 }

@@ -190,15 +190,17 @@ async function main() {
       `as B: ${asB.found ? "FOUND" : asB.reason}, random: ${random.found ? "FOUND" : random.reason}, as A: ${own.found ? "found" : own.reason}`,
     );
 
-    // 14. Two Generate presses at once give one chat.
-    const input = { upload, title: "Check race", originalFilename: "check.png" };
-    const [chatOne, chatTwo] = await Promise.all([createChatWithUpload(USER_A, input), createChatWithUpload(USER_A, input)]);
+    // 14. Two Generate presses at once give one chat, with one first message. The jobs it
+    // queues are never run here, so nothing is generated.
+    const input = { upload, title: "Check race", originalFilename: "check.png", prompt: "Check race", idempotencyKey: randomUUID() };
+    const [one, two] = await Promise.all([createChatWithUpload(USER_A, input), createChatWithUpload(USER_A, input)]);
     const chats = await db.orm.public.Chat.where({ userId: USER_A }).all();
     const assets = await db.orm.public.Asset.where({ publicId: upload.publicId }).all();
+    const messages = await db.orm.public.Message.where({ userId: USER_A }).all();
     report(
-      chatOne === chatTwo && chats.length === 1 && assets.length === 1 && assets[0]?.userId === USER_A,
+      one.chatId === two.chatId && chats.length === 1 && assets.length === 1 && assets[0]?.userId === USER_A && messages.length === 1,
       "14. Two concurrent Generates for one photo make one chat",
-      `chat ids ${chatOne === chatTwo ? "equal" : "DIFFERENT"}, ${chats.length} chat row(s), ${assets.length} asset row(s)`,
+      `chat ids ${one.chatId === two.chatId ? "equal" : "DIFFERENT"}, ${chats.length} chat row(s), ${assets.length} asset row(s), ${messages.length} message(s)`,
     );
   } finally {
     console.log(`\nCleaning up: ${await cleanUp()}`);
