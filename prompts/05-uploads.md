@@ -162,7 +162,7 @@ Defaults picked (say if any is wrong):
 **Left open:**
 
 - **You need to** turn on Strict transformations (Console → Settings → Security), then run `npm run check:uploads`.
-- **Test leftovers in the dev test account** (`+clerk_test` user): 3 chats from the browser tests, and 4 orphan photos in its upload folder (dropped but never used for a chat). They're kept until you say otherwise, because they're data. The sweeper plan deletes orphans like these.
+- **Test leftovers deleted** (approved): the `+clerk_test` account's 3 test chats (its `User` row, which cascades) and all 9 files in its upload folder. The account is empty again, as plan 04 left it.
 - **Signed URLs don't expire** (the plan's trade-off). Downloads and token auth are revisited in the download plan.
 - The known Clerk `UserButton` hydration warning and the `pg` `sslmode` warning are unchanged.
 
