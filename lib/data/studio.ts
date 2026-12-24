@@ -23,6 +23,7 @@ type StoredAsset = {
   generationId: string | null;
   parentId: string | null;
   publicId: string;
+  version: number;
   format: "jpg" | "png" | "webp";
   width: number;
   height: number;

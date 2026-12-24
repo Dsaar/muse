@@ -30,11 +30,20 @@ type ImageTileProps = {
   className?: string;
 };
 
+/**
+ * Remote sources are signed Cloudinary URLs that Cloudinary already sized and formatted.
+ * Next's optimizer would fetch and cache them on our server, so they skip it (the Next
+ * docs advise unoptimized for images that need authentication).
+ */
+function isRemote(src: StaticImageData | string) {
+  return typeof src === "string" && src.startsWith("https://");
+}
+
 /** A rounded photo that covers its box. Give the box a size, or an aspect and a width. */
 export function ImageTile({ src, alt, sizes = "(max-width: 768px) 33vw, 140px", aspect = "fill", preload, radius = "lg", className }: ImageTileProps) {
   return (
     <div className={cn("relative overflow-hidden bg-sand", radii[radius], aspects[aspect], className)}>
-      <Image src={src} alt={alt} fill sizes={sizes} preload={preload} className="object-cover" />
+      <Image src={src} alt={alt} fill sizes={sizes} preload={preload} unoptimized={isRemote(src)} className="object-cover" />
     </div>
   );
 }
