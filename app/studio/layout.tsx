@@ -28,7 +28,7 @@ export default function StudioLayout({ children }: LayoutProps<"/studio">) {
         <Suspense fallback={<HeaderSkeleton />}>
           <StudioHeader />
         </Suspense>
-        <main className="grid gap-4 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,575fr)_minmax(0,489fr)] xl:grid-cols-[minmax(0,309fr)_minmax(0,575fr)_minmax(0,489fr)]">
+        <main className="grid grid-cols-1 gap-4 md:min-h-0 md:flex-1 md:grid-cols-[minmax(0,575fr)_minmax(0,489fr)] xl:grid-cols-[minmax(0,309fr)_minmax(0,575fr)_minmax(0,489fr)]">
           <ChatSidebar />
           {children}
         </main>
