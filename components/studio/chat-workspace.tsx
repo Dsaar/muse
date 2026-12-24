@@ -72,19 +72,24 @@ function useChatActions(chatId: string) {
 
 /**
  * A chat's conversation and preview, which share the selected variation and format.
- * Selection opens at Chat.selectedAssetId and is browser state after that, until a server action saves it.
+ * Selection follows Chat.selectedAssetId, else the newest prompt's first done variation, until the user
+ * picks one; that pick is browser state until a server action saves it.
  * Renders two grid items, so the layout's grid places them as columns.
  */
 export function ChatWorkspace({ chat }: { chat: Chat }) {
   const done = doneVariations(chat);
-  const [chosenId, setChosenId] = useState(() => initialSelection(chat, done));
+  // Null until the user picks a variation: the preview follows the chat until then.
+  const [chosenId, setChosenId] = useState<string | null>(null);
   const [format, setFormat] = useState<Format>("4:5");
   const [resizing, setResizing] = useState(false);
   const previewTop = useRef<HTMLDivElement>(null);
   const actions = useChatActions(chat.id);
 
-  // A refresh can drop a variation; fall back rather than point at nothing.
-  const selected = done.find((d) => d.asset.id === chosenId) ?? null;
+  // Until the user picks one, follow the newest prompt's first done variation, so results
+  // that arrive while the chat is open are selected (and downloadable) at once. A refresh
+  // can also drop a variation; fall back rather than point at nothing.
+  const fallbackId = initialSelection(chat, done);
+  const selected = done.find((d) => d.asset.id === chosenId) ?? done.find((d) => d.asset.id === fallbackId) ?? null;
   const siblings = selected ? done.filter((d) => d.messageId === selected.messageId).map((d) => d.asset) : [];
   const newest = chat.messages.at(-1);
   const pending = selected ? null : (newest?.generations[0] ?? null);

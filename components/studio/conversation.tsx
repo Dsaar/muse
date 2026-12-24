@@ -134,11 +134,12 @@ export function Conversation({
 }: ConversationProps) {
   const scrollRef = useRef<HTMLOListElement>(null);
 
-  // Open at the newest message, like any chat.
+  // Open at the newest message, like any chat, and follow a new turn when one is sent.
+  const turns = messages.length;
   useLayoutEffect(() => {
     const list = scrollRef.current;
     if (list) list.scrollTop = list.scrollHeight;
-  }, []);
+  }, [turns]);
 
   return (
     <Panel label="Conversation" inset="frame" className="md:min-h-0">
