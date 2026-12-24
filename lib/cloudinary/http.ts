@@ -30,8 +30,7 @@ async function readJson(response: Response): Promise<unknown> {
 
 /** One Admin API GET with Basic auth. 4xx answers come back as they are; the caller decides. */
 export async function adminGet(path: string): Promise<ApiAnswer> {
-  const { apiKey, apiSecret } = cloudinaryConfig();
-  const authorization = `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}`;
+  const authorization = basicAuth();
 
   let lastProblem: unknown = null;
   for (let attempt = 1; attempt <= 2; attempt++) {
@@ -71,6 +70,55 @@ export async function uploadApiPost(path: string, params: Record<string, string>
     return { status: response.status, body: await readJson(response) };
   } catch (error) {
     throw new CloudinaryUnavailableError(`Cloudinary Upload API POST ${path} failed.`, { cause: error });
+  }
+}
+
+function basicAuth() {
+  const { apiKey, apiSecret } = cloudinaryConfig();
+  return `Basic ${Buffer.from(`${apiKey}:${apiSecret}`).toString("base64")}`;
+}
+
+/**
+ * One Image Generation API call (https://api.cloudinary.com/v2/generate/<cloud>/...),
+ * JSON with Basic auth. GETs (task checks) retry once on a network error or a 5xx.
+ * POSTs (starts) are never retried, because each start bills again (invariant 10), and
+ * a POST that can't be read throws CloudinaryUnavailableError: the start is unknown.
+ */
+export async function generateApi(method: "GET" | "POST", path: string, body?: unknown, timeoutMs = 20_000): Promise<ApiAnswer> {
+  const url = `https://api.cloudinary.com/v2/generate/${cloudinaryConfig().cloudName}${path}`;
+  const attempts = method === "GET" ? 2 : 1;
+  let lastProblem: unknown = null;
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    try {
+      const response = await fetch(url, {
+        method,
+        headers: { authorization: basicAuth(), "content-type": "application/json" },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        signal: AbortSignal.timeout(timeoutMs),
+        cache: "no-store",
+      });
+      if (response.status < 500) return { status: response.status, body: await readJson(response) };
+      lastProblem = `HTTP ${response.status}`;
+    } catch (error) {
+      lastProblem = error;
+    }
+  }
+  throw new CloudinaryUnavailableError(`Cloudinary Image Generation ${method} ${path} failed.`, { cause: lastProblem });
+}
+
+/** One Admin API POST or PUT with a form body (scripts only: upload presets). Never retried. */
+export async function adminWrite(method: "POST" | "PUT", path: string, params: Record<string, string>): Promise<ApiAnswer> {
+  try {
+    const response = await fetch(apiUrl(path), {
+      method,
+      headers: { authorization: basicAuth() },
+      body: new URLSearchParams(params),
+      signal: AbortSignal.timeout(ADMIN_TIMEOUT_MS),
+      cache: "no-store",
+    });
+    return { status: response.status, body: await readJson(response) };
+  } catch (error) {
+    throw new CloudinaryUnavailableError(`Cloudinary Admin API ${method} ${path} failed.`, { cause: error });
   }
 }
 
