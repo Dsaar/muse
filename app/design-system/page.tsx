@@ -44,6 +44,7 @@ import lily from "@/public/design-system/lily.jpg";
 import perfume from "@/public/design-system/perfume.jpg";
 import silk from "@/public/design-system/silk.jpg";
 import { DialogDemo } from "./_parts/dialog-demo";
+import { DropzoneStates } from "./_parts/dropzone-states";
 import { ExtraTokens } from "./_parts/extra-tokens";
 import { Hero } from "./_parts/hero";
 import { SpacingScale } from "./_parts/spacing-scale";
@@ -258,6 +259,7 @@ export default function DesignSystemPage() {
           <div className="flex flex-col gap-4">
             <Dropzone title="Drop a product photo" hint={productPhotoHint} rule={productPhotoRule} />
             <Dropzone title="Drop a product photo" hint="Disabled" rule={productPhotoRule} disabled />
+            <DropzoneStates />
             <div className="flex flex-wrap items-center gap-3">
               <Button size="sm" icon={Upload}>
                 Small

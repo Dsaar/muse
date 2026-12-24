@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { startUpload } from "@/app/studio/actions";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import { CornerFrame } from "@/components/ui/corner-frame";
-import { Dropzone } from "@/components/ui/dropzone";
+import { Dropzone, type DropzoneStatus } from "@/components/ui/dropzone";
 import { Panel } from "@/components/ui/panel";
 import { Tag } from "@/components/ui/tag";
 import { productPhotoHint, productPhotoRule } from "@/lib/studio/rules";
@@ -12,17 +13,65 @@ import { Composer } from "./composer";
 import { ConversationTopBar } from "./conversation-top-bar";
 import { MessageBubble } from "./message-bubble";
 import { PreviewPanel } from "./preview-panel";
+import { uploadPhoto, type PhotoUpload } from "./upload-photo";
 
 const variationChoices = [2, 3, 4];
 
+type Photo = { file: File; status: DropzoneStatus; uploadId: string | null };
+
+/**
+ * The product photo's trip to Cloudinary: ask the server for a signed place, then post
+ * the file there straight from the browser. Only the uploadId is kept; at Generate the
+ * server checks with Cloudinary what is really there.
+ */
+function usePhotoUpload() {
+  const [photo, setPhoto] = useState<Photo | null>(null);
+  const current = useRef<{ file: File; upload: PhotoUpload | null } | null>(null);
+
+  function update(file: File, next: Partial<Photo>) {
+    // A newer file or a removal wins over a late answer for an older one.
+    if (current.current?.file !== file) return;
+    setPhoto((previous) => (previous && previous.file === file ? { ...previous, ...next } : previous));
+  }
+
+  async function send(file: File) {
+    current.current?.upload?.abort();
+    current.current = { file, upload: null };
+    setPhoto({ file, status: { state: "uploading", percent: 0 }, uploadId: null });
+    try {
+      const ticket = await startUpload();
+      if (current.current?.file !== file) return;
+      const upload = uploadPhoto(ticket, file, (percent) => update(file, { status: { state: "uploading", percent } }));
+      current.current.upload = upload;
+      await upload.done;
+      update(file, { status: { state: "ready" }, uploadId: ticket.uploadId });
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      update(file, { status: { state: "error", message: "Upload failed. Try again." } });
+    }
+  }
+
+  function change(file: File | null) {
+    if (file) {
+      void send(file);
+      return;
+    }
+    current.current?.upload?.abort();
+    current.current = null;
+    setPhoto(null);
+  }
+
+  return { photo, change, retry: () => photo && void send(photo.file) };
+}
+
 /**
  * A new chat before its first prompt: a welcome line, the product photo, how many
- * variations, and the prompt. The photo stays in the browser; Generate is disabled
- * until uploads and generating are built.
+ * variations, and the prompt. The photo uploads to Cloudinary as soon as it's chosen.
  */
 export function EmptyStudio({ usage }: { usage: Usage }) {
   const [variations, setVariations] = useState(Math.min(3, usage.maxVariations));
   const photoInput = useRef<HTMLInputElement>(null);
+  const { photo, change, retry } = usePhotoUpload();
   const options = variationChoices.map((count) => ({ value: String(count), label: String(count), disabled: count > usage.maxVariations }));
 
   return (
@@ -33,7 +82,15 @@ export function EmptyStudio({ usage }: { usage: Usage }) {
           <div className="flex flex-col gap-6 py-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-3.5 md:py-6">
             <MessageBubble from="assistant">Upload a product photo, then describe the ad you want.</MessageBubble>
             <div className="flex flex-col gap-5 md:ml-14">
-              <Dropzone title="Drop a product photo" hint={productPhotoHint} rule={productPhotoRule} inputRef={photoInput} />
+              <Dropzone
+                title="Drop a product photo"
+                hint={productPhotoHint}
+                rule={productPhotoRule}
+                inputRef={photoInput}
+                onFileChange={change}
+                status={photo?.status}
+                onRetry={retry}
+              />
               <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
                 <span className="font-mono text-code uppercase text-ink-muted">
                   Variations
