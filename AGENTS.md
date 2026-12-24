@@ -33,7 +33,7 @@ npx prisma migration plan --name <what>   # plan a migration from the contract, 
 npx prisma db migrate                  # apply the committed migrations
 npx prisma migration status            # check what is applied
 npx prisma@prev studio --url "$DATABASE_URL"   # browse the data, from a folder outside the project (Prisma 8 has no Studio)
-npx tsx prisma/seed.ts --user <clerkUserId>   # dev sample chats for one account, plus one foreign chat; idempotent, never in production
+npx tsx prisma/seed.ts --user <clerkUserId>   # dev sample chats for one account (run once per account), plus one foreign chat; idempotent, never in production
 npm run check:auth                     # prove every route handler and server action starts with requireUserId()
 npm run check:uploads                  # prove on the real account that unsigned, tampered and other users' uploads and URLs are refused, and clean up (needs Strict transformations on)
 npm run setup:cloudinary               # create or fix the results upload preset (idempotent)

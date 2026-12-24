@@ -1,5 +1,6 @@
 /**
  * Dev data: the studio's sample chats, written into the database for one account.
+ * Run it once per account; any number of accounts can be seeded side by side.
  *
  *   npx tsx prisma/seed.ts --user <clerkUserId>
  *
@@ -9,11 +10,13 @@
  * - One transaction per chat, and every rule that spans tables holds: each job
  *   costs 1 and has one charge, each failed job has one refund (in its charge's
  *   period), and Usage.used is charges minus refunds per period.
- * - Images are placeholders: public ids under dev-samples/ map to the local files
- *   in public/studio-samples (lib/data/images.ts) until Cloudinary is wired up.
+ * - Images are placeholders: public ids under dev-samples/<owner>/ map to the local
+ *   files in public/studio-samples by their last segment (lib/data/images.ts). The
+ *   owner is in every unique column (ids, public ids, asset ids), so accounts never collide.
  * - One extra chat belongs to user_dev_other, a made-up id nobody can sign in as,
  *   so a foreign id can be tested for the 404.
- * - Queued and running jobs stay frozen until the sweeper exists.
+ * - Queued and running jobs resolve to failed once the chat is opened (or npm run sweep
+ *   runs): recovery fails dev sample jobs without calling Cloudinary (plan 06).
  */
 import "dotenv/config";
 import { createHash } from "node:crypto";
@@ -133,11 +136,12 @@ function periodOf(date: Date): string {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-01`;
 }
 
-function assetFields(chatKey: string, file: File) {
+/** Asset.publicId and cloudinaryAssetId are unique across all users, so both carry the owner. */
+function assetFields(owner: string, chatKey: string, file: File) {
   const stem = file.name.replace(/\.[a-z]+$/, "");
   return {
-    publicId: `dev-samples/${chatKey}/${stem}`,
-    cloudinaryAssetId: `dev-sample-${chatKey}-${stem}`,
+    publicId: `dev-samples/${owner}/${chatKey}/${stem}`,
+    cloudinaryAssetId: `dev-sample-${owner}-${chatKey.replace("/", "-")}-${stem}`,
     version: 1,
     width: file.width,
     height: file.height,
@@ -171,7 +175,7 @@ async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
       userId: owner,
       chatId,
       kind: "upload",
-      ...assetFields(sample.key, sample.product),
+      ...assetFields(owner, sample.key, sample.product),
       originalFilename: sample.product.name,
       createdAt: sentAt,
     });
@@ -245,7 +249,7 @@ async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
           kind: "generated",
           generationId,
           parentId: uploadId,
-          ...assetFields(`${sample.key}/${slot}`, job.result),
+          ...assetFields(owner, `${sample.key}/${slot}`, job.result),
           createdAt: finishedAt ?? sentAt,
         });
         resultIds[slot] = resultId;
