@@ -97,7 +97,7 @@ Defaults picked (say if any is wrong):
 - [x] 4. **Upload in the browser.** The `startUpload` action. `Dropzone` gains a `status` prop (`uploading` with a percent, `ready`, `error` with a message and Try again), still with no network code of its own. `EmptyStudio` runs sign, then XHR upload, and keeps `uploadId`. The design system page shows the new dropzone states. (check: `check:auth` lists `startUpload`. Dropping a real photo at `/studio` puts it at `uploads/<my id>/<uuid>`, `authenticated`, in asset folder `uploads/<my id>`, as seen through the Admin API)
 - [x] 5. **Generate saves the chat.** The `createChat` action, `createChatWithUpload` in `lib/data/chats.ts`, the composer's Generate and Send enabled in `new` mode (prompt state through `onValueChange`), and the empty chat view (product photo bubble and assistant line). (check: Generate opens `/studio/<id>` with the photo from `res.cloudinary.com/.../authenticated/s--…--/…`, and the sidebar lists the chat. Two concurrent `createChat` calls give one chat)
 - [ ] 6. **`npm run check:uploads`** (`scripts/check-uploads.ts`, run with `tsx`, `import "dotenv/config"`, `main()` and `db.close()`). Every check in the Verification list, each ✅ or ❌, exiting 1 on any ❌, and always cleaning up. **You need to switch on Strict transformations first** (below), or check 11 fails as it should. (check: all ✅, and a second run is also all ✅, with nothing left behind in Cloudinary or the database)
-- [ ] 7. **Verify and close out.** lint, typecheck, build, `check:auth`, `check:uploads`, screenshots at 1440 and 390, no overflow at 1024, then `## Result`, `## What we learned`, the index and proposed AGENTS.md lines. (check: the Verification list, all ✅)
+- [x] 7. **Verify and close out.** lint, typecheck, build, `check:auth`, `check:uploads`, screenshots at 1440 and 390, no overflow at 1024, then `## Result`, `## What we learned`, the index and proposed AGENTS.md lines. (check: the Verification list, all ✅)
 
 ## Files
 
@@ -146,8 +146,28 @@ Defaults picked (say if any is wrong):
 
 ## Result
 
-Filled at close-out.
+**Shipped as planned, with three changes found while building. One check waits on a Console setting.**
+
+- **Upload.** Dropping a photo calls `startUpload`, and the browser posts the file straight to Cloudinary with XHR progress. It lands as `authenticated` at `uploads/<userId>/<uuid>`, in asset folder `uploads/<userId>` (seen through the Admin API for the test user). The dropzone refuses a 12 MB file and a GIF before uploading.
+- **Generate.** `createChat` rebuilds the path from the session, checks the file with the Admin API, then writes `User`, `Chat` and `Asset` in one transaction, then calls `refresh()` and redirects. The chat opens with the photo and "Photo saved. Generating isn't connected yet.", and the sidebar lists it with its thumbnail. Tested at 1440 and 390 px, with no overflow at 390, 1024 or 1440.
+- **Signed URLs only.** Every Cloudinary image in the studio is `res.cloudinary.com/<cloud>/image/authenticated/s--…--/…`. The same URL without the signature is a 401. The seeded dev chats still show their local files.
+- **`npm run check:uploads`: 14 of 15 ✅, run twice.** Each run starts from nothing and leaves nothing behind. Check 11 (Strict transformations) is ❌ because the setting is off on the account, as measured before planning. It turns ✅ once the setting is on, and only then is step 6 done.
+
+**Changes from the plan:**
+
+1. **`f_webp` instead of `f_auto`.** In the browser, every photo was broken (`ERR_BLOCKED_BY_ORB`). The raw response was a 401 "Unauthenticated access" with JSON. Cloudinary refuses a signed `f_auto` URL of an `authenticated` image when the request's `Accept` lists `image/jxl`, and Chrome 159 and Safari both send it. Without `image/jxl` the same URL is a 200, which is why the Node checks had passed. `f_webp` (or a `.webp` extension) is a 200 for every `Accept`. Check 8 now requests every URL with the Chrome and Safari headers.
+2. **The Admin API has no `original_filename`** (step 1), so the label comes from the browser, trimmed and cut to 255 characters, as the plan's fallback said.
+3. **`grid-cols-1` on the studio's phone grid.** With a photo chosen, the empty state was 401 px wide at 390. The phone grid had no column template, so its implicit `auto` column grew to the truncated file name's full width. That's the "Grid columns" gotcha, on a grid that had no columns at all.
+
+**Left open:**
+
+- **You need to** turn on Strict transformations (Console → Settings → Security), then run `npm run check:uploads`.
+- **Test leftovers in the dev test account** (`+clerk_test` user): 3 chats from the browser tests, and 4 orphan photos in its upload folder (dropped but never used for a chat). They're kept until you say otherwise, because they're data. The sweeper plan deletes orphans like these.
+- **Signed URLs don't expire** (the plan's trade-off). Downloads and token auth are revisited in the download plan.
+- The known Clerk `UserButton` hydration warning and the `pg` `sslmode` warning are unchanged.
+
+**One prompt that would have produced this in one pass:** "Upload product photos straight from the browser to Cloudinary as authenticated at uploads/<userId>/<uuid> (dynamic folders, so also asset_folder), signing every parameter with overwrite=false and allowed_formats. On Generate, rebuild that path from the session, check it with the Admin API, then save the chat and photo in one transaction that's idempotent on publicId. Deliver with signed f_webp URLs, because signed f_auto 401s for browsers that accept JPEG XL. Add check:uploads with real Chrome and Safari Accept headers."
 
 ## What we learned
 
-Filled at close-out.
+Check the real request, not a similar one. Every check from Node passed while every browser failed, because the browser sent an `Accept` header that changed Cloudinary's answer. Now the proof script sends the browsers' own headers. Also, "the server names things" kept the ownership logic tiny: the browser only ever sends a UUID, and the path, the folder and the facts about the file all come from the session and from Cloudinary.
