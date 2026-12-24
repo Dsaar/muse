@@ -2,7 +2,7 @@
 
 import { ClerkLoaded, ClerkLoading, UserButton } from "@clerk/nextjs";
 import { ChevronsUpDown } from "lucide-react";
-import type { ComponentProps } from "react";
+import { useSyncExternalStore, type ComponentProps } from "react";
 
 type Elements = NonNullable<NonNullable<ComponentProps<typeof UserButton>["appearance"]>["elements"]>;
 
@@ -36,17 +36,35 @@ const sidebar: Elements = {
   userButtonAvatarBox: "size-10",
 };
 
+const noSubscribe = () => () => {};
+
+/**
+ * False on the server and during hydration, true after. ClerkLoaded reads Clerk's live
+ * state, and the header streams in through Suspense, often after clerk-js has loaded: the
+ * browser would then render the UserButton where the server sent the placeholder, a
+ * hydration mismatch. Rendering the placeholder until hydration is done keeps both the same.
+ */
+function useHydrated() {
+  return useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+}
+
 /**
  * The signed in user's menu. In the header it's the avatar; at the bottom of the
  * sidebar it's a row with the name. Clerk's own data, so nothing is copied to ours.
  */
 export function AccountMenu({ variant }: { variant: "header" | "sidebar" }) {
+  const hydrated = useHydrated();
+
   if (variant === "header") {
+    const placeholder = <span aria-hidden className="block size-11 shrink-0 rounded-full bg-sand md:size-13.5" />;
+    if (!hydrated) return placeholder;
     return (
       <>
-        <ClerkLoading>
-          <span aria-hidden className="block size-11 shrink-0 rounded-full bg-sand md:size-13.5" />
-        </ClerkLoading>
+        <ClerkLoading>{placeholder}</ClerkLoading>
         <ClerkLoaded>
           <UserButton appearance={{ elements: header }} />
         </ClerkLoaded>
@@ -54,14 +72,16 @@ export function AccountMenu({ variant }: { variant: "header" | "sidebar" }) {
     );
   }
 
+  const placeholder = (
+    <span aria-hidden className="flex h-14 items-center gap-3 pl-2">
+      <span className="size-10 shrink-0 rounded-full bg-sand" />
+      <span className="h-3 w-28 rounded-full bg-sand" />
+    </span>
+  );
+  if (!hydrated) return <div className="relative">{placeholder}</div>;
   return (
     <div className="relative">
-      <ClerkLoading>
-        <span aria-hidden className="flex h-14 items-center gap-3 pl-2">
-          <span className="size-10 shrink-0 rounded-full bg-sand" />
-          <span className="h-3 w-28 rounded-full bg-sand" />
-        </span>
-      </ClerkLoading>
+      <ClerkLoading>{placeholder}</ClerkLoading>
       <ClerkLoaded>
         <UserButton showName appearance={{ elements: sidebar }} />
         <ChevronsUpDown aria-hidden className="pointer-events-none absolute right-4 top-1/2 size-4.5 -translate-y-1/2 text-ink-muted" strokeWidth={1.75} />
