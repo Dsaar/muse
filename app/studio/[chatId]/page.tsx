@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { ChatWorkspace } from "@/components/studio/chat-workspace";
 import { WorkspaceSkeleton } from "@/components/studio/skeletons";
 import { requireUserId } from "@/lib/auth";
-import { getChat, getUsage } from "@/lib/data/studio";
+import { getChat } from "@/lib/data/studio";
 import { parseId } from "@/lib/studio/params";
 
 /** One chat. The session read sits inside <Suspense>, so the frame shows at once. */
@@ -20,8 +20,8 @@ async function ChatView({ params }: Pick<PageProps<"/studio/[chatId]">, "params"
   const chatId = parseId((await params).chatId);
   if (!chatId) notFound();
 
-  const [chat, usage] = await Promise.all([getChat(userId, chatId), getUsage(userId)]);
+  const chat = await getChat(userId, chatId);
   if (!chat) notFound(); // Missing and not yours look the same.
 
-  return <ChatWorkspace chat={chat} usage={usage} />;
+  return <ChatWorkspace chat={chat} />;
 }

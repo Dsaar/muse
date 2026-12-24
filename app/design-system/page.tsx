@@ -50,6 +50,7 @@ import { Hero } from "./_parts/hero";
 import { SpacingScale } from "./_parts/spacing-scale";
 import { Swatch } from "./_parts/swatch";
 import { TypeSpecimen } from "./_parts/type-specimen";
+import { VariationStates } from "./_parts/variation-states";
 
 /** Only titled in development, so the production 404 does not name the page. */
 export function generateMetadata(): Metadata {
@@ -282,6 +283,10 @@ export default function DesignSystemPage() {
             <ImageTile src={perfume} aspect="16/9" alt="Placeholder: a perfume bottle, 16 by 9" className="col-span-3" />
           </div>
         </div>
+      </Panel>
+
+      <Panel title="Variation tiles" suffix="(not on the board)">
+        <VariationStates />
       </Panel>
 
       <Panel title="Tokens" suffix="(not on the board)">

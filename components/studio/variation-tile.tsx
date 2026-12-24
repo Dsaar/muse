@@ -35,10 +35,27 @@ type VariationTileProps = {
   onSelect?: () => void;
   /** Image sizes hint for next/image. */
   sizes?: string;
+  /** A failed job gave its credit back. False until billing charges anything. */
+  refunded?: boolean;
+  /** Failed only: start a new try in this slot. Without it, no Retry button shows. */
+  onRetry?: () => void;
+  /** Retry was pressed and the server hasn't answered yet. */
+  retrying?: boolean;
 };
 
 /** One variation in whichever of its four states it's in: Waiting, Generating, Done or Failed. */
-export function VariationTile({ status, asset, label, size = "md", selected = false, onSelect, sizes }: VariationTileProps) {
+export function VariationTile({
+  status,
+  asset,
+  label,
+  size = "md",
+  selected = false,
+  onSelect,
+  sizes,
+  refunded = false,
+  onRetry,
+  retrying = false,
+}: VariationTileProps) {
   if (status === "succeeded" && asset) {
     return (
       <button
@@ -60,8 +77,9 @@ export function VariationTile({ status, asset, label, size = "md", selected = fa
   const Icon = look.icon;
   return (
     <div
-      role="img"
-      aria-label={`${label}, ${look.label.toLowerCase()}${status === "failed" ? ", credit refunded" : ""}`}
+      // A Retry button can't live inside role="img" (its children are hidden from screen readers).
+      role={status === "failed" && onRetry && size !== "sm" ? "group" : "img"}
+      aria-label={`${label}, ${look.label.toLowerCase()}${status === "failed" && refunded ? ", credit refunded" : ""}`}
       className={cn(
         "relative flex flex-col items-center justify-center gap-2 overflow-hidden rounded-lg p-2 text-center",
         size === "lg" && "gap-3 rounded-xl",
@@ -69,15 +87,30 @@ export function VariationTile({ status, asset, label, size = "md", selected = fa
         look.box,
       )}
     >
-      <Icon aria-hidden className={cn(size === "lg" ? "size-10" : size === "md" ? "size-7" : "size-5", look.iconClass)} strokeWidth={1.5} />
+      <Icon
+        aria-hidden
+        className={cn(
+          size === "lg" ? "size-10" : size === "md" ? "size-7" : "size-5",
+          // Phone tiles are about 105 px wide: a failed one keeps its label and Retry, and drops the icon.
+          size === "md" && status === "failed" && "max-md:hidden",
+          look.iconClass,
+        )}
+        strokeWidth={1.5}
+      />
       <span className={cn("font-mono uppercase tracking-wide", size === "sm" ? "text-xs" : "text-code")}>{look.label}</span>
-      {status === "failed" && size !== "sm" ? (
-        <>
-          <span className="text-xs text-ink-muted">Credit refunded</span>
-          <Button size="sm" icon={RotateCcw} disabled title="Not connected yet" className="mt-1">
-            Retry
-          </Button>
-        </>
+      {status === "failed" && size !== "sm" && refunded ? <span className="text-xs text-ink-muted">Credit refunded</span> : null}
+      {status === "failed" && size !== "sm" && onRetry ? (
+        <Button
+          size="sm"
+          icon={RotateCcw}
+          loading={retrying}
+          title={retrying ? "Retrying…" : undefined}
+          onClick={onRetry}
+          aria-label={retrying ? `Retrying ${label.toLowerCase()}` : `Retry ${label.toLowerCase()}`}
+          className="md:mt-1"
+        >
+          Retry
+        </Button>
       ) : null}
     </div>
   );

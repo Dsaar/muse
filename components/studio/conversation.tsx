@@ -7,7 +7,8 @@ import { Panel } from "@/components/ui/panel";
 import { ImageTile } from "@/components/ui/image-tile";
 import { Tag } from "@/components/ui/tag";
 import { assistantLine } from "@/lib/studio/assistant-line";
-import type { ImageRef, Message, MessageKind, Usage } from "@/lib/data/types";
+import { GENERATE_VARIATIONS } from "@/lib/plans";
+import type { ImageRef, Message, MessageKind } from "@/lib/data/types";
 import { Composer } from "./composer";
 import { ConversationTopBar } from "./conversation-top-bar";
 import { MessageBubble } from "./message-bubble";
@@ -28,10 +29,16 @@ const kindTags: Record<Exclude<MessageKind, "generate">, string> = {
   fill169: "16:9",
 };
 
-type TurnProps = { message: Message; selectedId: string | null; onSelect: (assetId: string) => void };
+type TurnProps = {
+  message: Message;
+  selectedId: string | null;
+  onSelect: (assetId: string) => void;
+  onRetry: (generationId: string) => void;
+  retrying: ReadonlySet<string>;
+};
 
 /** One prompt and the assistant's answer with its variations. Polls while any of them is in flight. */
-function Turn({ message, selectedId, onSelect }: TurnProps) {
+function Turn({ message, selectedId, onSelect, onRetry, retrying }: TurnProps) {
   const statuses = message.generations.map((g) => g.status);
   useMessageStatus(message.id, statuses);
 
@@ -47,7 +54,7 @@ function Turn({ message, selectedId, onSelect }: TurnProps) {
       </MessageBubble>
       <div className="flex flex-col gap-5">
         <MessageBubble from="assistant" time={replyTime(message)}>
-          <span aria-live="polite">{assistantLine(message.kind, statuses)}</span>
+          <span aria-live="polite">{assistantLine(message.kind, message.generations)}</span>
         </MessageBubble>
         <ul
           aria-label="Variations"
@@ -65,6 +72,9 @@ function Turn({ message, selectedId, onSelect }: TurnProps) {
                 selected={generation.asset !== null && generation.asset.id === selectedId}
                 onSelect={generation.asset ? () => onSelect(generation.asset!.id) : undefined}
                 sizes="(max-width: 768px) 30vw, 150px"
+                refunded={generation.refunded}
+                onRetry={generation.status === "failed" ? () => onRetry(generation.id) : undefined}
+                retrying={retrying.has(generation.id)}
               />
             </li>
           ))}
@@ -84,7 +94,7 @@ function Opening({ photo, title, savedAt }: { photo: ImageRef; title: string; sa
           <span className="min-w-0">{title}</span>
         </span>
       </MessageBubble>
-      <MessageBubble from="assistant">Photo saved. Generating isn&apos;t connected yet.</MessageBubble>
+      <MessageBubble from="assistant">Photo saved. Describe your ad below to make {GENERATE_VARIATIONS} variations.</MessageBubble>
     </li>
   );
 }
@@ -93,14 +103,35 @@ type ConversationProps = {
   /** Shown while the chat has no messages yet. */
   opening: { photo: ImageRef; title: string; savedAt: Date };
   messages: Message[];
-  usage: Usage;
   selectedId: string | null;
   onSelect: (assetId: string) => void;
   onResize: () => void;
+  /** Send a prompt in this chat. Resolves true when it was accepted. */
+  onGenerate: (prompt: string) => Promise<boolean>;
+  /** Why a prompt can't be sent now, or null. */
+  generateBlocker: string | null;
+  sending: boolean;
+  /** The last action's error, shown above the composer. */
+  problem: string | null;
+  onRetry: (generationId: string) => void;
+  /** Failed variations whose Retry is on its way to the server. */
+  retrying: ReadonlySet<string>;
 };
 
 /** The middle column: top bar, the messages (scrolling inside the panel from 768 px), and the composer. */
-export function Conversation({ opening, messages, usage, selectedId, onSelect, onResize }: ConversationProps) {
+export function Conversation({
+  opening,
+  messages,
+  selectedId,
+  onSelect,
+  onResize,
+  onGenerate,
+  generateBlocker,
+  sending,
+  problem,
+  onRetry,
+  retrying,
+}: ConversationProps) {
   const scrollRef = useRef<HTMLOListElement>(null);
 
   // Open at the newest message, like any chat.
@@ -109,9 +140,6 @@ export function Conversation({ opening, messages, usage, selectedId, onSelect, o
     if (list) list.scrollTop = list.scrollHeight;
   }, []);
 
-  const lastGenerate = messages.findLast((m) => m.kind === "generate");
-  const variations = Math.min(lastGenerate?.generations.length ?? 3, usage.maxVariations);
-
   return (
     <Panel label="Conversation" inset="frame" className="md:min-h-0">
       <CornerFrame corners={["tr", "bl", "br"]} className="flex h-full flex-col gap-4 pb-5 pt-0.5 md:gap-5 md:px-0.5 md:pb-7">
@@ -119,10 +147,23 @@ export function Conversation({ opening, messages, usage, selectedId, onSelect, o
         <ol ref={scrollRef} className="flex flex-col gap-8 py-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-3.5 md:py-6">
           {messages.length === 0 ? <Opening {...opening} /> : null}
           {messages.map((message) => (
-            <Turn key={message.id} message={message} selectedId={selectedId} onSelect={onSelect} />
+            <Turn key={message.id} message={message} selectedId={selectedId} onSelect={onSelect} onRetry={onRetry} retrying={retrying} />
           ))}
         </ol>
-        <Composer mode="chat" usage={usage} variations={variations} hasSelection={selectedId !== null} onResize={onResize} />
+        {problem ? (
+          <p role="alert" className="px-4 text-xs font-medium text-ink">
+            {problem}
+          </p>
+        ) : null}
+        <Composer
+          mode="chat"
+          variations={GENERATE_VARIATIONS}
+          hasSelection={selectedId !== null}
+          onResize={onResize}
+          onGenerate={onGenerate}
+          generateBlocker={generateBlocker}
+          pending={sending}
+        />
       </CornerFrame>
     </Panel>
   );

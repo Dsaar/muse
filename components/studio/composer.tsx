@@ -4,38 +4,39 @@ import { Crop, Pencil, Plus, Sparkles } from "lucide-react";
 import { useState, type Ref } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { PromptField } from "@/components/ui/prompt-field";
-import { actionCost } from "@/lib/plans";
 import { PROMPT_MAX_LENGTH } from "@/lib/studio/rules";
-import type { Usage } from "@/lib/data/types";
 
-/** Why every write is disabled in this plan. */
+/** Why an action that isn't built yet is disabled. */
 export const notConnected = "Not connected yet";
 
-const credits = (count: number) => `${count} credit${count === 1 ? "" : "s"}`;
-
 type ComposerProps = {
-  /** chat: refine or add to a chat. new: the empty state's first prompt. */
+  /** chat: a prompt in a chat. new: the empty state's first prompt. */
   mode: "chat" | "new";
-  usage: Usage;
-  /** How many variations Generate would make. */
+  /** How many variations Generate makes. */
   variations: number;
-  /** A done variation is selected, so Send means Edit. */
+  /** A done variation is selected, so Resize has something to act on. */
   hasSelection?: boolean;
   onResize?: () => void;
   onAttach?: () => void;
   promptRef?: Ref<HTMLDivElement>;
-  /** New chats only: Generate with the prompt. Without it, Generate is disabled as "Not connected yet". */
-  onGenerate?: (prompt: string) => void;
-  /** Why Generate can't run yet, like "Add a product photo first". Null when it can. */
+  /**
+   * Generate with the prompt. Resolves true when it was accepted, which clears the
+   * prompt. A new chat redirects instead of resolving.
+   */
+  onGenerate?: (prompt: string) => Promise<boolean> | void;
+  /** Why Generate can't run now, like "Add a product photo first". Null when it can. */
   generateBlocker?: string | null;
   /** Generate was pressed and the server hasn't answered. */
   pending?: boolean;
 };
 
-/** The prompt, what it will cost, and the actions under it. Only a new chat's Generate works so far. */
+/**
+ * The prompt, what Generate makes, and the actions under it. In a chat, Send always
+ * means Generate from the product photo: Edit isn't built yet (plan 06). Nothing is
+ * charged until billing, so the line under the prompt counts variations, not credits.
+ */
 export function Composer({
   mode,
-  usage,
   variations,
   hasSelection = false,
   onResize,
@@ -46,36 +47,39 @@ export function Composer({
   pending = false,
 }: ComposerProps) {
   const [prompt, setPrompt] = useState("");
-  const left = Math.max(0, usage.limit - usage.used);
-  const generateCost = variations * actionCost.generate;
-  const costLine =
-    mode === "chat"
-      ? `Generate · ${credits(generateCost)} · Edit · ${credits(actionCost.edit)} · ${left} left`
-      : `Generate · ${credits(generateCost)} · ${left} left`;
+  // A new key remounts the field, which empties it after a prompt is accepted.
+  const [fieldKey, setFieldKey] = useState(0);
 
-  const connected = mode === "new" && onGenerate !== undefined;
-  const generateHint = connected ? (generateBlocker ?? (pending ? "Saving your chat…" : undefined)) : notConnected;
+  const connected = onGenerate !== undefined;
+  const pendingHint = mode === "new" ? "Saving your chat…" : "Sending…";
+  const generateHint = connected ? (generateBlocker ?? (pending ? pendingHint : undefined)) : notConnected;
   const canGenerate = connected && !generateBlocker && !pending && prompt.trim().length > 0;
 
-  function generate(text: string = prompt) {
-    if (canGenerate) onGenerate?.(text.trim());
+  async function generate(text: string = prompt) {
+    if (!canGenerate || !onGenerate) return;
+    const accepted = await onGenerate(text.trim());
+    if (accepted) {
+      setPrompt("");
+      setFieldKey((key) => key + 1);
+    }
   }
 
   return (
     <div ref={promptRef} className="flex flex-col gap-3">
       <PromptField
-        label={hasSelection ? "Describe your next edit" : "Describe your ad"}
-        placeholder={hasSelection ? "Describe your next edit…" : "Describe your ad…"}
+        key={fieldKey}
+        label="Describe your ad"
+        placeholder="Describe your ad…"
         maxLength={PROMPT_MAX_LENGTH}
-        submitLabel={hasSelection ? "Send as an edit" : "Send to generate"}
+        submitLabel="Send to generate"
         submitDisabled={!connected || Boolean(generateBlocker) || pending}
         submitHint={generateHint}
         attachLabel="Add a product photo"
         onAttach={onAttach}
         onValueChange={setPrompt}
-        onSubmit={(text) => generate(text)}
+        onSubmit={(text) => void generate(text)}
       />
-      <p className="px-4 font-mono text-xs uppercase text-ink-subtle">{costLine}</p>
+      <p className="px-4 font-mono text-xs uppercase text-ink-subtle">Generate · {variations} variations</p>
       <div className="flex flex-wrap gap-3 md:px-2.5 xl:flex-nowrap xl:justify-between xl:gap-2">
         <Button
           variant="action"
@@ -84,9 +88,9 @@ export function Composer({
           iconFilled
           disabled={!canGenerate}
           title={generateHint ?? (prompt.trim() ? undefined : "Describe your ad first")}
-          onClick={() => generate()}
+          onClick={() => void generate()}
         >
-          {pending ? "Saving…" : "Generate"}
+          {pending ? (mode === "new" ? "Saving…" : "Sending…") : "Generate"}
         </Button>
         {mode === "chat" ? (
           <>

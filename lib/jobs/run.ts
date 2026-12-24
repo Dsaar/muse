@@ -171,6 +171,11 @@ export async function runJob(userId: string, generationId: string): Promise<"ran
       await failJob(userId, generationId, "provider_refused", "The job's prompt or product photo is missing.");
       return "ran";
     }
+    // The dev seed's photos are local files that Cloudinary has never seen: don't even ask.
+    if (source.publicId.startsWith("dev-samples/")) {
+      await failJob(userId, generationId, "provider_refused", "Dev sample photos can't be generated from.");
+      return "ran";
+    }
 
     sent = true;
     const start = await startGeneration(

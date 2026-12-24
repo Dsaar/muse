@@ -10,6 +10,9 @@ export const planLimits = {
 
 export type PlanName = keyof typeof planLimits;
 
+/** Every prompt makes this many variations, until billing turns on Pro's 4 (plan 06). */
+export const GENERATE_VARIATIONS = 2;
+
 /** Generations each action uses. Generate is per variation. */
 export const actionCost = {
   generate: 1,

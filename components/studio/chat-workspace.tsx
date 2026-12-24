@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Asset, Chat, Format, Usage } from "@/lib/data/types";
+import { retryGeneration, sendPrompt } from "@/app/studio/actions";
+import { isFinal, type Asset, type Chat, type Format } from "@/lib/data/types";
 import { Conversation } from "./conversation";
 import { PreviewPanel } from "./preview-panel";
 
@@ -25,22 +26,70 @@ const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 const isPhone = () => window.matchMedia("(max-width: 767px)").matches;
 
 /**
+ * Sending a prompt and retrying a variation. Each press gets its own idempotency key,
+ * so the server makes one message (or one retry) however often that press arrives.
+ * The actions refresh the page, and the new jobs' polls take it from there.
+ */
+function useChatActions(chatId: string) {
+  const [sending, setSending] = useState(false);
+  const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set());
+  const [problem, setProblem] = useState<string | null>(null);
+
+  async function send(prompt: string): Promise<boolean> {
+    setProblem(null);
+    setSending(true);
+    try {
+      const result = await sendPrompt({ chatId, prompt, idempotencyKey: crypto.randomUUID() });
+      if (!result.ok) setProblem(result.error);
+      return result.ok;
+    } catch {
+      setProblem("Couldn't send your prompt. Try again.");
+      return false;
+    } finally {
+      setSending(false);
+    }
+  }
+
+  async function retry(generationId: string) {
+    setProblem(null);
+    setRetrying((ids) => new Set(ids).add(generationId));
+    try {
+      const result = await retryGeneration({ generationId, idempotencyKey: crypto.randomUUID() });
+      if (!result.ok) setProblem(result.error);
+    } catch {
+      setProblem("Couldn't retry. Try again.");
+    } finally {
+      setRetrying((ids) => {
+        const next = new Set(ids);
+        next.delete(generationId);
+        return next;
+      });
+    }
+  }
+
+  return { sending, retrying, problem, send, retry };
+}
+
+/**
  * A chat's conversation and preview, which share the selected variation and format.
  * Selection opens at Chat.selectedAssetId and is browser state after that, until a server action saves it.
  * Renders two grid items, so the layout's grid places them as columns.
  */
-export function ChatWorkspace({ chat, usage }: { chat: Chat; usage: Usage }) {
+export function ChatWorkspace({ chat }: { chat: Chat }) {
   const done = doneVariations(chat);
   const [chosenId, setChosenId] = useState(() => initialSelection(chat, done));
   const [format, setFormat] = useState<Format>("4:5");
   const [resizing, setResizing] = useState(false);
   const previewTop = useRef<HTMLDivElement>(null);
+  const actions = useChatActions(chat.id);
 
   // A refresh can drop a variation; fall back rather than point at nothing.
   const selected = done.find((d) => d.asset.id === chosenId) ?? null;
   const siblings = selected ? done.filter((d) => d.messageId === selected.messageId).map((d) => d.asset) : [];
   const newest = chat.messages.at(-1);
   const pending = selected ? null : (newest?.generations[0] ?? null);
+  // One prompt at a time per chat: the server refuses a second one too.
+  const inFlight = chat.messages.some((message) => message.generations.some((g) => !isFinal(g.status)));
 
   function showPreviewOnPhone() {
     if (isPhone()) previewTop.current?.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth" });
@@ -61,14 +110,21 @@ export function ChatWorkspace({ chat, usage }: { chat: Chat; usage: Usage }) {
       <Conversation
         opening={{ photo: chat.thumb, title: chat.title, savedAt: chat.updatedAt }}
         messages={chat.messages}
-        usage={usage}
         selectedId={selected?.asset.id ?? null}
         onSelect={select}
         onResize={toggleResize}
+        onGenerate={actions.send}
+        generateBlocker={inFlight ? "Wait for these variations to finish" : null}
+        sending={actions.sending}
+        problem={actions.problem}
+        onRetry={actions.retry}
+        retrying={actions.retrying}
       />
       <PreviewPanel
         asset={selected?.asset ?? null}
         pending={pending}
+        onRetryPending={pending ? () => void actions.retry(pending.id) : undefined}
+        retryingPending={pending ? actions.retrying.has(pending.id) : false}
         siblings={siblings}
         onSelect={setChosenId}
         format={format}

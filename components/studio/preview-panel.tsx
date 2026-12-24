@@ -47,6 +47,9 @@ type PreviewPanelProps = {
   asset: Asset | null;
   /** Shown big when nothing is selected yet: the newest message's first variation, in whatever state it's in. */
   pending: Generation | null;
+  /** Retry the pending variation when it failed. */
+  onRetryPending?: () => void;
+  retryingPending?: boolean;
   /** The selected variation and its done siblings from the same prompt. */
   siblings: Asset[];
   onSelect?: (assetId: string) => void;
@@ -64,6 +67,8 @@ type PreviewPanelProps = {
 export function PreviewPanel({
   asset,
   pending,
+  onRetryPending,
+  retryingPending = false,
   siblings,
   onSelect,
   format,
@@ -82,7 +87,17 @@ export function PreviewPanel({
   } else if (asset) {
     content = <FillNeeded />;
   } else if (pending) {
-    content = <VariationTile status={pending.status} asset={pending.asset} label="Newest variation" size="lg" />;
+    content = (
+      <VariationTile
+        status={pending.status}
+        asset={pending.asset}
+        label="Newest variation"
+        size="lg"
+        refunded={pending.refunded}
+        onRetry={onRetryPending}
+        retrying={retryingPending}
+      />
+    );
   } else {
     content = <EmptyPreview />;
   }
