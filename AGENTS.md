@@ -86,7 +86,7 @@ Correctness rests on these. Never break one without asking. Every plan says whic
 
 - A **generation** is one image made by AI. Generate costs 1 per variation. Edit, Background and Remove cost 1 each. The 16 by 9 fill costs 1, once per asset. Headline, crop and download cost 0. The limits are counted per UTC calendar month, and they are 10 generations and 2 variations on Free, and 200 and 4 on Pro.
 - Save every AI result as its own Cloudinary asset before doing anything else to it. Chained AI effects in one URL run again and bill again for every step.
-- Every image is `authenticated`, so the browser only gets URLs the server signed. Restricted fetch is on. Strict transformations must be on too, because it was found off on 24 Dec 2026. A setting is only a claim until `npm run check:uploads` proves it.
+- Every image is `authenticated`, so the browser only gets URLs the server signed. Strict transformations and restricted fetch are on (strict was off until 24 Dec 2026). A setting is only a claim until `npm run check:uploads` proves it.
 - There is no fake image provider. Test credits, ownership and status changes straight against the database, and test failures with requests Cloudinary refuses, because those start nothing. Each plan states a small real budget, usually 2 to 4 generations, for one end to end check, and the agent asks before going over.
 
 ## Rules

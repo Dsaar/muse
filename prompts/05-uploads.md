@@ -1,6 +1,6 @@
 # 05 · Product photo uploads (Cloudinary): signed direct upload, server check on Generate, signed URLs
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -96,7 +96,7 @@ Defaults picked (say if any is wrong):
 - [x] 3. **Signed URLs in the studio.** `assetImages()` signs the full and thumb URLs for non-dev-sample ids, with the thumb sized 400 × 400 and the full size clamped to 1600 px wide. `ImageTile` passes `unoptimized` for `https:` sources. (check: build. The seeded studio looks unchanged, since its ids are local)
 - [x] 4. **Upload in the browser.** The `startUpload` action. `Dropzone` gains a `status` prop (`uploading` with a percent, `ready`, `error` with a message and Try again), still with no network code of its own. `EmptyStudio` runs sign, then XHR upload, and keeps `uploadId`. The design system page shows the new dropzone states. (check: `check:auth` lists `startUpload`. Dropping a real photo at `/studio` puts it at `uploads/<my id>/<uuid>`, `authenticated`, in asset folder `uploads/<my id>`, as seen through the Admin API)
 - [x] 5. **Generate saves the chat.** The `createChat` action, `createChatWithUpload` in `lib/data/chats.ts`, the composer's Generate and Send enabled in `new` mode (prompt state through `onValueChange`), and the empty chat view (product photo bubble and assistant line). (check: Generate opens `/studio/<id>` with the photo from `res.cloudinary.com/.../authenticated/s--…--/…`, and the sidebar lists the chat. Two concurrent `createChat` calls give one chat)
-- [ ] 6. **`npm run check:uploads`** (`scripts/check-uploads.ts`, run with `tsx`, `import "dotenv/config"`, `main()` and `db.close()`). Every check in the Verification list, each ✅ or ❌, exiting 1 on any ❌, and always cleaning up. **You need to switch on Strict transformations first** (below), or check 11 fails as it should. (check: all ✅, and a second run is also all ✅, with nothing left behind in Cloudinary or the database)
+- [x] 6. **`npm run check:uploads`** (`scripts/check-uploads.ts`, run with `tsx`, `import "dotenv/config"`, `main()` and `db.close()`). Every check in the Verification list, each ✅ or ❌, exiting 1 on any ❌, and always cleaning up. **You need to switch on Strict transformations first** (below), or check 11 fails as it should. (check: all ✅, and a second run is also all ✅, with nothing left behind in Cloudinary or the database)
 - [x] 7. **Verify and close out.** lint, typecheck, build, `check:auth`, `check:uploads`, screenshots at 1440 and 390, no overflow at 1024, then `## Result`, `## What we learned`, the index and proposed AGENTS.md lines. (check: the Verification list, all ✅)
 
 ## Files
@@ -146,12 +146,12 @@ Defaults picked (say if any is wrong):
 
 ## Result
 
-**Shipped as planned, with three changes found while building. One check waits on a Console setting.**
+**Shipped as planned, with three changes found while building.**
 
 - **Upload.** Dropping a photo calls `startUpload`, and the browser posts the file straight to Cloudinary with XHR progress. It lands as `authenticated` at `uploads/<userId>/<uuid>`, in asset folder `uploads/<userId>` (seen through the Admin API for the test user). The dropzone refuses a 12 MB file and a GIF before uploading.
 - **Generate.** `createChat` rebuilds the path from the session, checks the file with the Admin API, then writes `User`, `Chat` and `Asset` in one transaction, then calls `refresh()` and redirects. The chat opens with the photo and "Photo saved. Generating isn't connected yet.", and the sidebar lists it with its thumbnail. Tested at 1440 and 390 px, with no overflow at 390, 1024 or 1440.
 - **Signed URLs only.** Every Cloudinary image in the studio is `res.cloudinary.com/<cloud>/image/authenticated/s--…--/…`. The same URL without the signature is a 401. The seeded dev chats still show their local files.
-- **`npm run check:uploads`: 14 of 15 ✅, run twice.** Each run starts from nothing and leaves nothing behind. Check 11 (Strict transformations) is ❌ because the setting is off on the account, as measured before planning. It turns ✅ once the setting is on, and only then is step 6 done.
+- **`npm run check:uploads`: all 15 ✅** (14 checks plus nothing left behind), after the user turned on Strict transformations on 24 Dec 2026. Before that, check 11 failed as it should. An unsigned `w_37` now answers 401 "Transformation w_37/f_auto is not allowed". The `/f_auto` shows the account's optimize-by-default setting adds `f_auto`, and Cloudinary checks the URL as written, before adding it. Every run starts from nothing and leaves nothing behind.
 
 **Changes from the plan:**
 
@@ -161,7 +161,7 @@ Defaults picked (say if any is wrong):
 
 **Left open:**
 
-- **You need to** turn on Strict transformations (Console → Settings → Security), then run `npm run check:uploads`.
+- **Strict transformations** is now on (turned on by the user, proven by check 11).
 - **Test leftovers deleted** (approved): the `+clerk_test` account's 3 test chats (its `User` row, which cascades) and all 9 files in its upload folder. The account is empty again, as plan 04 left it.
 - **Signed URLs don't expire** (the plan's trade-off). Downloads and token auth are revisited in the download plan.
 - The known Clerk `UserButton` hydration warning and the `pg` `sslmode` warning are unchanged.

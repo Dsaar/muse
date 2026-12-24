@@ -8,4 +8,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 02 | [Studio (read only, sample data)](02-studio.md) | done |
 | 03 | [Sign in, sign up and the account menu (Clerk)](03-auth.md) | done |
 | 04 | [The database: first migration, dev data, studio reads from Postgres](04-database.md) | done |
-| 05 | [Product photo uploads (Cloudinary): signed direct upload, server check on Generate, signed URLs](05-uploads.md) | approved |
+| 05 | [Product photo uploads (Cloudinary): signed direct upload, server check on Generate, signed URLs](05-uploads.md) | done |
