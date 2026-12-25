@@ -3,7 +3,8 @@
  *
  * Proves on the real Cloudinary account, with no AI at all, the mechanics plan 08's
  * Background and Remove jobs rest on: a signed derived URL of an authenticated image,
- * percent-encoded text inside a signed transformation, Cloudinary uploading from our own
+ * percent-encoded text inside a signed text layer (signed as sent), an effect prompt
+ * signed over its decoded form (the encoded signature is refused), Cloudinary uploading from our own
  * signed URL into an authenticated asset, a repeat upload with overwrite=false changing
  * nothing, and X-Cld-Error being read as a failure. Each check prints ✅ or ❌, and any ❌
  * exits 1.
@@ -18,6 +19,7 @@ import { checkEffect, effectUrl, saveEffect } from "../lib/cloudinary/effects";
 import { findAs, resultPublicId } from "../lib/cloudinary/generation";
 import { deliveryGet, unixSeconds, uploadApiPost } from "../lib/cloudinary/http";
 import { destroyImage } from "../lib/cloudinary/uploads";
+import { signedImageUrl } from "../lib/cloudinary/urls";
 
 const FOLDER = "checks";
 
@@ -98,9 +100,22 @@ async function main() {
     report(again.found && again.image?.version === before, "   saveEffect again finds it and uploads nothing", again.found ? "found" : "not found");
 
     // e. Refusals come back as failures with Cloudinary's reason. Neither generates anything.
+    // On a missing image, Cloudinary checks the signature first: a wrong one is 401, a right one 404. Free either way.
     const missing = { publicId: `${FOLDER}/missing-${randomUUID()}`, version: 1, format: "png" };
-    const gone = await checkEffect(missing, "e_gen_remove:prompt_the%20cup;remove-shadow_true");
-    report(gone.kind === "failed", "e. An effect on a missing image fails with X-Cld-Error", gone.kind === "failed" ? gone.message : gone.kind);
+    const effect = "e_gen_remove:prompt_the%20cup;remove-shadow_true";
+    // The refused one goes first: the CDN caches a missing image's 404 by path, whatever the signature.
+    const encodedSigned = await deliveryGet(signedImageUrl(missing, effect), 30_000);
+    report(
+      encodedSigned.status === 401,
+      "e. An effect signed over its encoded prompt is refused (why effect URLs sign the decoded path)",
+      `HTTP ${encodedSigned.status} ${encodedSigned.error ?? ""}`,
+    );
+    const gone = await checkEffect(missing, effect);
+    report(
+      gone.kind === "failed" && gone.message.startsWith("Resource not found"),
+      "   Signed over the decoded prompt, it's accepted, and a missing image fails with X-Cld-Error",
+      gone.kind === "failed" ? gone.message : gone.kind,
+    );
     const bad = await checkEffect(source, "w_abc");
     report(bad.kind === "failed", "   A malformed transformation fails with X-Cld-Error", bad.kind === "failed" ? bad.message : bad.kind);
   } finally {

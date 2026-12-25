@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { findAs, resultPublicId, type CheckResult, type FindResult } from "./generation";
 import { CloudinaryUnavailableError, deliveryGet, unixSeconds, uploadApiPost } from "./http";
-import { signedImageUrl, type DeliverableImage } from "./urls";
+import { signedEffectUrl, type DeliverableImage } from "./urls";
 
 /*
  * Generative effects (e_gen_background_replace, e_gen_remove) as jobs (plan 08).
@@ -22,7 +22,7 @@ const RESULT_FOLDER = "generations";
 
 /** The signed URL of one image with one effect. The same inputs always give the same URL. */
 export function effectUrl(source: DeliverableImage, transformation: string): string {
-  return signedImageUrl(source, transformation);
+  return signedEffectUrl(source, transformation);
 }
 
 /**
