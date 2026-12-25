@@ -11,9 +11,11 @@ import { after } from "next/server";
 import { z } from "zod";
 import { requireUserId } from "@/lib/auth";
 import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
-import { findUpload, signUpload, type UploadTicket } from "@/lib/cloudinary/uploads";
-import { createChatWithUpload, titleFromPrompt } from "@/lib/data/chats";
+import { findUpload, signUpload, uploadPublicId, type UploadTicket } from "@/lib/cloudinary/uploads";
+import { chatTitle, createChatWithUpload } from "@/lib/data/chats";
+import { readyFacts, startRead } from "@/lib/data/product-reads";
 import { queuePrompt, queueRetry } from "@/lib/jobs/queue";
+import { runRead } from "@/lib/jobs/read";
 import { runJob, runJobs } from "@/lib/jobs/run";
 import { PROMPT_MAX_LENGTH } from "@/lib/studio/rules";
 
@@ -27,7 +29,12 @@ export async function startUpload(): Promise<UploadTicket> {
   return signUpload(userId);
 }
 
-const promptSchema = z.string().trim().min(1).max(PROMPT_MAX_LENGTH);
+/** Up to 500 characters, trimmed. Empty means "art direct it for me" and is stored as null (plan 07). */
+const promptSchema = z
+  .string()
+  .nullable()
+  .transform((prompt) => prompt?.trim() || null)
+  .refine((prompt) => prompt === null || prompt.length <= PROMPT_MAX_LENGTH);
 /** One per press, made by the browser, so a repeat of the same press does nothing new (invariant 3). */
 const idempotencyKeySchema = z.uuid();
 
@@ -42,6 +49,25 @@ const createChatInput = z.object({
     .nullable(),
 });
 
+const readProductInput = z.object({ uploadId: z.uuid() });
+
+/**
+ * Right after a photo finishes uploading: one AI Vision read of it (plan 07). Saves a
+ * "reading" row and runs the read after the response, so it returns at once and never
+ * holds up Generate behind it. The path comes from the session, so another user's
+ * uploadId points at nothing of theirs. One read per photo: a repeat does nothing.
+ */
+export async function readProduct(input: unknown): Promise<{ ok: boolean }> {
+  const userId = await requireUserId();
+  const parsed = readProductInput.safeParse(input);
+  if (!parsed.success) return { ok: false };
+
+  const publicId = uploadPublicId(userId, parsed.data.uploadId);
+  const readId = await startRead(userId, publicId);
+  if (readId) after(() => runRead(userId, readId, publicId));
+  return { ok: true };
+}
+
 /** Why Generate didn't open a chat. startOver means the photo must be uploaded again. */
 export type CreateChatProblem = { error: string; startOver: boolean };
 
@@ -54,7 +80,7 @@ export type CreateChatProblem = { error: string; startOver: boolean };
 export async function createChat(input: unknown): Promise<CreateChatProblem> {
   const userId = await requireUserId();
   const parsed = createChatInput.safeParse(input);
-  if (!parsed.success) return { error: "Add a photo and a prompt of up to 500 characters.", startOver: false };
+  if (!parsed.success) return { error: "Add a photo, and keep the prompt under 500 characters.", startOver: false };
   const { uploadId, prompt, filename, idempotencyKey } = parsed.data;
 
   // The path is rebuilt from the session, so someone else's uploadId points at nothing.
@@ -73,7 +99,8 @@ export async function createChat(input: unknown): Promise<CreateChatProblem> {
 
   const { chatId, generationIds } = await createChatWithUpload(userId, {
     upload: found.upload,
-    title: titleFromPrompt(prompt),
+    // An empty prompt takes its title from the product read, if it's ready.
+    title: chatTitle(prompt, prompt ? null : await readyFacts(userId, found.upload.publicId)),
     originalFilename: filename || null,
     prompt,
     idempotencyKey,
@@ -93,12 +120,13 @@ const sendPromptInput = z.object({ chatId: z.uuid(), prompt: promptSchema, idemp
 
 /**
  * Generate in a chat the user already has: 2 variations from the chat's product photo.
+ * The prompt may be empty: every variation is art directed either way (plan 07).
  * One prompt at a time per chat; a repeat of the same press returns without new jobs.
  */
 export async function sendPrompt(input: unknown): Promise<ChatActionResult> {
   const userId = await requireUserId();
   const parsed = sendPromptInput.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Write a prompt of up to 500 characters." };
+  if (!parsed.success) return { ok: false, error: "Keep the prompt under 500 characters." };
 
   const result = await queuePrompt(userId, parsed.data);
   if (result.kind === "not_found") return { ok: false, error: "This chat isn't available anymore." };

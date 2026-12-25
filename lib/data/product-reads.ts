@@ -86,6 +86,7 @@ function findRead(userId: string, publicId: string) {
 
 /** The photo's facts if its read is ready now. No waiting. */
 export async function readyFacts(userId: string, publicId: string): Promise<ProductFacts | null> {
+  await io();
   return factsOf(await findRead(userId, publicId));
 }
 

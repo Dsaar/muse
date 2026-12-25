@@ -225,7 +225,7 @@ With 500 characters from the user, the whole prompt stays under about 2,600 char
   - Two `startRead` calls give one row.
 
   (check: `check:jobs` is all green with 0 spent)
-- [ ] 5. Actions: `readProduct` (new), nullable prompts in `createChat` and `sendPrompt`, and the title fallback. (check: `check:auth`, `lint` and `typecheck` pass)
+- [x] 5. Actions: `readProduct` (new), nullable prompts in `createChat` and `sendPrompt`, and the title fallback. (check: `check:auth`, `lint` and `typecheck` pass)
 - [ ] 6. UI:
   - The empty studio calls `readProduct` when the upload resolves.
   - Generate works with an empty prompt in both modes. The placeholder becomes "Describe your ad, or leave it blank".

@@ -16,6 +16,15 @@ export function titleFromPrompt(prompt: string): string {
   return line.length > TITLE_MAX_LENGTH ? `${line.slice(0, TITLE_MAX_LENGTH - 1)}…` : line;
 }
 
+const UNTITLED = "Untitled ad";
+
+/** The prompt's title, else the read's product name ("Amber glass serum bottle"), else "Untitled ad". */
+export function chatTitle(prompt: string | null, facts: { product: string } | null): string {
+  if (prompt) return titleFromPrompt(prompt);
+  if (!facts) return UNTITLED;
+  return titleFromPrompt(facts.product.charAt(0).toUpperCase() + facts.product.slice(1));
+}
+
 /**
  * Saves a new chat with its product photo and its first prompt's queued jobs, in one
  * transaction, and returns the chat id and the jobs to run. The photo must already be
