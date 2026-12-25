@@ -3,7 +3,8 @@
  * function there takes userId; nothing else imports this except scripts.
  *
  * The client connects lazily on its first query. In dev it's kept on globalThis,
- * because hot reload would otherwise open a new pool on every edit. The server
+ * because hot reload would otherwise open a new pool on every edit, and replaced only
+ * when the contract changes. The server
  * never closes it; scripts call db.close() when they're done.
  */
 import postgres from "@prisma/orm-postgres/runtime";
@@ -17,8 +18,18 @@ function createClient() {
   return postgres({ contract, url: process.env["DATABASE_URL"] });
 }
 
-const globalForDb = globalThis as unknown as { admuseDb?: ReturnType<typeof createClient> };
+type Client = ReturnType<typeof createClient>;
+const globalForDb = globalThis as unknown as { admuseDbForContract?: { client: Client; storageHash: string } };
 
-export const db = globalForDb.admuseDb ?? createClient();
+/**
+ * The kept client is tied to the contract it was built from. After a migration (a new
+ * storage hash) hot reload makes a fresh one, so new tables exist without restarting
+ * next dev (found in plan 07: the old client had no ProductRead).
+ */
+const storageHash = contractJson.storage.storageHash;
+const kept = globalForDb.admuseDbForContract;
+if (kept && kept.storageHash !== storageHash) void kept.client.close().catch(() => {});
 
-if (process.env.NODE_ENV !== "production") globalForDb.admuseDb = db;
+export const db = kept?.storageHash === storageHash ? kept.client : createClient();
+
+if (process.env.NODE_ENV !== "production") globalForDb.admuseDbForContract = { client: db, storageHash };

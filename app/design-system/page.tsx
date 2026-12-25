@@ -37,6 +37,7 @@ import { PromptField } from "@/components/ui/prompt-field";
 import { SideNav, SideNavButton, SideNavLink } from "@/components/ui/side-nav";
 import { Tag } from "@/components/ui/tag";
 import { TextField } from "@/components/ui/text-field";
+import { MessageBubble, NoPromptNote } from "@/components/studio/message-bubble";
 import { productPhotoHint, productPhotoRule } from "@/lib/studio/rules";
 // placeholders: cropped from design board
 import avatar from "@/public/design-system/avatar.jpg";
@@ -255,6 +256,10 @@ export default function DesignSystemPage() {
               </div>
               <PromptField label="Prompt" placeholder="Describe your next edit…" />
               <PromptField label="Prompt, disabled" placeholder="Disabled" disabled />
+              <PromptField label="Prompt, optional" placeholder="Describe your ad, or leave it blank" allowEmpty />
+              <MessageBubble from="user">
+                <NoPromptNote />
+              </MessageBubble>
             </CornerFrame>
           </Panel>
           <div className="flex flex-col gap-4">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState, useTransition } from "react";
-import { createChat, startUpload } from "@/app/studio/actions";
+import { createChat, readProduct, startUpload } from "@/app/studio/actions";
 import { ChoiceChips } from "@/components/ui/choice-chips";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { Dropzone, type DropzoneStatus } from "@/components/ui/dropzone";
@@ -48,6 +48,9 @@ function usePhotoUpload() {
       current.current.upload = upload;
       await upload.done;
       update(file, { status: { state: "ready" }, uploadId: ticket.uploadId });
+      // One AI Vision read of the photo, started now so it's usually ready by Generate.
+      // Not awaited: the server answers at once, and ads generate without it anyway (plan 07).
+      readProduct({ uploadId: ticket.uploadId }).catch(() => {});
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") return;
       update(file, { status: { state: "error", message: "Upload failed. Try again." } });
@@ -110,7 +113,7 @@ export function EmptyStudio({ usage }: { usage: Usage }) {
         <CornerFrame corners={["tr", "bl", "br"]} className="flex h-full flex-col gap-4 pb-5 pt-0.5 md:gap-5 md:px-0.5 md:pb-7">
           <ConversationTopBar />
           <div className="flex flex-col gap-6 py-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:px-3.5 md:py-6">
-            <MessageBubble from="assistant">Upload a product photo, then describe the ad you want.</MessageBubble>
+            <MessageBubble from="assistant">Upload a product photo, then describe the ad you want, or leave it blank.</MessageBubble>
             <div className="flex flex-col gap-5 md:ml-14">
               <Dropzone
                 title="Drop a product photo"

@@ -14,6 +14,8 @@ type PromptFieldProps = {
   disabled?: boolean;
   /** Disables only Send, for example while nothing can be sent yet. */
   submitDisabled?: boolean;
+  /** Send works with nothing typed, for a prompt that's optional. */
+  allowEmpty?: boolean;
   /** Explains a disabled Send, shown as its tooltip. */
   submitHint?: string;
   submitLabel?: string;
@@ -34,6 +36,7 @@ export function PromptField({
   maxLength = 500,
   disabled = false,
   submitDisabled = false,
+  allowEmpty = false,
   submitHint,
   submitLabel = "Send",
   attachLabel = "Add a product photo",
@@ -44,7 +47,7 @@ export function PromptField({
 }: PromptFieldProps) {
   const id = useId();
   const [text, setText] = useState(defaultValue);
-  const canSend = !disabled && !submitDisabled && text.trim().length > 0;
+  const canSend = !disabled && !submitDisabled && (allowEmpty || text.trim().length > 0);
   const showCounter = text.length >= maxLength * counterFrom;
 
   function change(next: string) {

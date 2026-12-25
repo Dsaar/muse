@@ -226,7 +226,7 @@ With 500 characters from the user, the whole prompt stays under about 2,600 char
 
   (check: `check:jobs` is all green with 0 spent)
 - [x] 5. Actions: `readProduct` (new), nullable prompts in `createChat` and `sendPrompt`, and the title fallback. (check: `check:auth`, `lint` and `typecheck` pass)
-- [ ] 6. UI:
+- [x] 6. UI:
   - The empty studio calls `readProduct` when the upload resolves.
   - Generate works with an empty prompt in both modes. The placeholder becomes "Describe your ad, or leave it blank".
   - A message with no prompt shows "No prompt. Art directed from your photo." in muted type.

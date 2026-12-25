@@ -32,7 +32,8 @@ type ComposerProps = {
 
 /**
  * The prompt, what Generate makes, and the actions under it. In a chat, Send always
- * means Generate from the product photo: Edit isn't built yet (plan 06). Nothing is
+ * means Generate from the product photo: Edit isn't built yet (plan 06). The prompt may
+ * be blank: every variation is art directed either way (plan 07). Nothing is
  * charged until billing, so the line under the prompt counts variations, not credits.
  */
 export function Composer({
@@ -53,7 +54,8 @@ export function Composer({
   const connected = onGenerate !== undefined;
   const pendingHint = mode === "new" ? "Saving your chat…" : "Sending…";
   const generateHint = connected ? (generateBlocker ?? (pending ? pendingHint : undefined)) : notConnected;
-  const canGenerate = connected && !generateBlocker && !pending && prompt.trim().length > 0;
+  // The prompt is optional: an empty one is art directed from the photo (plan 07).
+  const canGenerate = connected && !generateBlocker && !pending;
 
   async function generate(text: string = prompt) {
     if (!canGenerate || !onGenerate) return;
@@ -69,10 +71,11 @@ export function Composer({
       <PromptField
         key={fieldKey}
         label="Describe your ad"
-        placeholder="Describe your ad…"
+        placeholder="Describe your ad, or leave it blank"
         maxLength={PROMPT_MAX_LENGTH}
         submitLabel="Send to generate"
         submitDisabled={!connected || Boolean(generateBlocker) || pending}
+        allowEmpty
         submitHint={generateHint}
         attachLabel="Add a product photo"
         onAttach={onAttach}
@@ -87,7 +90,7 @@ export function Composer({
           icon={Sparkles}
           iconFilled
           disabled={!canGenerate}
-          title={generateHint ?? (prompt.trim() ? undefined : "Describe your ad first")}
+          title={generateHint ?? (prompt.trim() ? undefined : "Art direct an ad from your photo")}
           onClick={() => void generate()}
         >
           {pending ? (mode === "new" ? "Saving…" : "Sending…") : "Generate"}

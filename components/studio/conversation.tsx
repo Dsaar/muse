@@ -11,7 +11,7 @@ import { GENERATE_VARIATIONS } from "@/lib/plans";
 import type { ImageRef, Message, MessageKind } from "@/lib/data/types";
 import { Composer } from "./composer";
 import { ConversationTopBar } from "./conversation-top-bar";
-import { MessageBubble } from "./message-bubble";
+import { MessageBubble, NoPromptNote } from "./message-bubble";
 import { useMessageStatus } from "./use-message-status";
 import { VariationTile } from "./variation-tile";
 
@@ -50,7 +50,7 @@ function Turn({ message, selectedId, onSelect, onRetry, retrying }: TurnProps) {
             {kindTags[message.kind]}
           </Tag>
         ) : null}
-        {message.prompt}
+        {message.prompt ?? <NoPromptNote />}
       </MessageBubble>
       <div className="flex flex-col gap-5">
         <MessageBubble from="assistant" time={replyTime(message)}>
@@ -94,7 +94,7 @@ function Opening({ photo, title, savedAt }: { photo: ImageRef; title: string; sa
           <span className="min-w-0">{title}</span>
         </span>
       </MessageBubble>
-      <MessageBubble from="assistant">Photo saved. Describe your ad below to make {GENERATE_VARIATIONS} variations.</MessageBubble>
+      <MessageBubble from="assistant">Photo saved. Describe your ad below, or leave it blank, to make {GENERATE_VARIATIONS} variations.</MessageBubble>
     </li>
   );
 }
