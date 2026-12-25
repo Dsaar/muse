@@ -203,7 +203,7 @@ With 500 characters from the user, the whole prompt stays under about 2,600 char
     - The read took 5.8 s and used 87 of 100,000 `ai_vision` tokens (`limits.addons_quota[0].used_by_request`).
     - The model answered with bare JSON, without a fence: `{"product": "green glass liquor bottle", "category": "beverage", "colors": ["green", "yellow", "black"], "materials": ["glass"]}`. It passed the facts schema.
 - [x] 2. Contract and migration `art_direction`: `ProductRead`, the two enums, the `Generation` columns and the `Message` checks. Run `npm run db:emit`, then `npx prisma migration plan --name art_direction`, read the SQL, then `npx prisma db migrate`. (check: the SQL has every check and the partial index; `migration status` is clean; `typecheck` passes)
-- [ ] 3. `lib/actions/brief.ts` (`buildBrief`, `BRIEF_TEMPLATE`, the territories, the platforms and quote parsing) and `scripts/check-brief.ts` (`npm run check:brief`, no network). It checks:
+- [x] 3. `lib/actions/brief.ts` (`buildBrief`, `BRIEF_TEMPLATE`, the territories, the platforms and quote parsing) and `scripts/check-brief.ts` (`npm run check:brief`, no network). It checks:
   - An empty prompt gives "no direction".
   - Slots 1 to 4 give 4 distinct territories and voices.
   - `Instagram "Built for rain"` gives the exact headline line and a placement line.
