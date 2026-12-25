@@ -1,6 +1,6 @@
 # AdMuse data model
 
-Status: built (design session and plan 04, 23 Dec 2026; `ProductRead` and the saved prompt added by plan 07's migration `20261225T0551_art_direction`). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
+Status: built (design session and plan 04, 23 Dec 2026; `ProductRead` and the saved prompt added by plan 07's migration `20261225T0551_art_direction`; plan 08's edits and versions needed no change). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
 
 Change this model only with the user, and with a migration (AGENTS.md).
 
@@ -135,7 +135,7 @@ One row per prompt or pill press. Every paid action is a message (Generate, Edit
 - `id` uuid. `userId`, `chatId`, with a composite foreign key (`chatId`, `userId`) → Chat.
 - `kind` enum: `generate`, `edit`, `background`, `remove`, `fill169`.
 - `prompt` text, at most 500 characters. A check per kind: `edit` and `remove` need a prompt, `generate` and `background` may have one, and `fill169` has none. **Changed in plan 07:** a `generate` prompt may be null (the user typed nothing, and the ad is art directed from the photo), and no prompt may be blank (`message_prompt_not_blank`).
-- `sourceAssetId` → Asset in the same chat, required. Generate acts on the upload, and every other kind acts on a result.
+- `sourceAssetId` → Asset in the same chat, required. Generate acts on the upload, and every other kind acts on a result. `queueEdit` checks that the source is a `generated` Asset of the user in that chat, since the foreign key alone would also allow the upload (plan 08).
 - `variationCount` smallint, 1 to 4, and exactly 1 unless the kind is `generate`.
 - `idempotencyKey` text, unique (`userId`, `idempotencyKey`): one key per press, made by the composer. `createdAt`.
 - Unique partial (`sourceAssetId`) where `kind = 'fill169'`: Make 16:9 runs once per image. A failed fill is retried inside the same message, so the index never blocks a retry.
@@ -153,6 +153,7 @@ One row per prompt or pill press. Every paid action is a message (Generate, Edit
 - `providerTaskId` text, nullable: Cloudinary's async task.
 - `errorCode` text, from a fixed list (`timeout`, `provider_refused`, `no_result`, `temporary_image`, …), and `errorMessage` text, at most 500 characters. The raw provider response goes to logs, not the table.
 - `providerPrompt` text (at most 4000 characters) and `promptTemplate` text, both null or both set (plan 07). The exact prompt sent to the provider and the template version that built it (`brief-1`). They're written by compare and set while the job is `running`, before the start, so they're never set on a queued job. Jobs from before plan 07 have neither.
+- For Background and Remove (plan 08), `providerPrompt` holds the exact effect transformation (like `e_gen_remove:prompt_the%20shadow;remove-shadow_true`), `promptTemplate` is `background-1` or `remove-1`, and `providerTaskId` stays null, because an effect has no task. For Edit the template is `edit-1`.
 - `createdAt`, `startedAt`, `finishedAt`. There is no refund column, because a refund is a `CreditEntry`.
 - Checks: `startedAt` is null while queued. `finishedAt` is set exactly when the job has succeeded or failed. The error fields are set only when failed.
 - Indexes: (`messageId`, `userId`) for polling, which Prisma creates for the composite foreign key (so there's no separate `messageId` index), and partial (`status`, `startedAt`) where queued or running, for the sweeper.

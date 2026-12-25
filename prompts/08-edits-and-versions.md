@@ -1,6 +1,6 @@
 # 08 · Edits and versions: Edit, Background and Remove on the selected ad
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -154,7 +154,7 @@ In a chat, a user picks a done ad, presses Edit, and the composer switches to ed
 
 ## Steps
 
-- [ ] 1. **Effects client and a free probe.** In `lib/cloudinary/effects.ts`:
+- [x] 1. **Effects client and a free probe.** In `lib/cloudinary/effects.ts`:
   - `effectUrl(source, transformation)` signs the derived URL.
   - `checkEffect` does the GET, maps the status as described, and reads `X-Cld-Error`.
   - `saveEffect` does the signed upload from the URL with `overwrite=false`, then `findAs("authenticated")`.
@@ -167,7 +167,7 @@ In a chat, a user picks a done ad, presses Edit, and the composer switches to ed
   - (e) Everything it made is deleted.
 
   (check: `npm run check:effects` all green, and the spend printed)
-- [ ] 2. **The pills' requests.**
+- [x] 2. **The pills' requests.**
   - `lib/actions/edit.ts`: `EDIT_TEMPLATE = "edit-1"`, `buildEdit` and `editRequest` (model, size and seed shared with Generate through exported helpers in `generate.ts`).
   - `lib/actions/effects.ts`: `cleanEffectText`, `backgroundEffect` (`background-1`), `removeEffect` (`remove-1`) and the per pill limits.
   - `lib/actions/plan.ts`: kind → engine, and the prompt or transformation with its template.
@@ -175,7 +175,7 @@ In a chat, a user picks a done ad, presses Edit, and the composer switches to ed
   - `check:brief` pins `edit-1` (snapshot) and the effect builders' output, and proves the cleaning: `the cup, left; (big)` becomes `the%20cup%20left%20big`, a prompt with no words is refused, and an apostrophe and an accented letter are encoded.
 
   (check: `npm run check:brief` all green, 0 spent)
-- [ ] 3. **Jobs and the action.**
+- [x] 3. **Jobs and the action.**
   - `queue.ts`: a shared `queueMessage` core, with `queuePrompt` and `queueEdit` on top.
   - `run.ts`: engines in `runJob`, `resolveOverdue` and `finishJob(save)`, and the per engine deadline.
   - `app/studio/actions.ts`: `sendEdit`.
@@ -192,13 +192,13 @@ In a chat, a user picks a done ad, presses Edit, and the composer switches to ed
   - `check:jobs` and `check:auth` still pass.
 
   (check: `check:edits`, `check:jobs` and `check:auth` all green)
-- [ ] 4. **Versions in the data layer.** `getChat` adds `version`, `variation` and `Message.source`. `lib/studio/versions.ts` holds `versionLine`. `check:edits` gains pure cases:
+- [x] 4. **Versions in the data layer.** `getChat` adds `version`, `variation` and `Message.source`. `lib/studio/versions.ts` holds `versionLine`. `check:edits` gains pure cases:
   - a straight line of 4
   - a branch from V2, where V2 selected shows the newest branch and the old V3 selected shows its own line
   - two variations, each with its own line
 
   (check: `check:edits` green, `npm run typecheck`)
-- [ ] 5. **UI.**
+- [x] 5. **UI.**
   - `composer.tsx`: edit mode (target line, `ChoiceChips` for Edit, Background and Remove, per pill placeholder, limit and required rule, the yellow button reading "Apply edit", "New background" or "Remove" with the `Pencil`, `Wallpaper` or `Eraser` icon, the line under the prompt reading "EDIT · 1 IMAGE FROM V2", and the X back to Generate).
   - `chat-workspace.tsx`: edit mode state, `sendEdit`, following the newest result after a send, and the blocker text.
   - `preview-panel.tsx`: the version strip when the line has more than 1 version, else the variation siblings as today, and Edit enabled when a version is selected.
@@ -206,7 +206,7 @@ In a chat, a user picks a done ad, presses Edit, and the composer switches to ed
   - `/design-system` gets the composer's edit mode (each pill) and the strip (short, long, selected).
 
   (check: screenshots at 1440 and 390 px, no overflow at 1024, lint, typecheck and build)
-- [ ] 6. **End to end, real** (budget at most 5 AI results). In a chat with a done variation:
+- [x] 6. **End to end, real** (budget at most 5 AI results). In a chat with a done variation:
   - Edit it ("make the headline gold").
   - Remove something from the result.
   - Replace the background of that result.
@@ -220,7 +220,7 @@ In a chat, a user picks a done ad, presses Edit, and the composer switches to ed
   - downloads work
 
   (check: rows in Prisma Studio, assets in Cloudinary, screenshots)
-- [ ] 7. **Close out.** Result, what we learned, the data model lines, the AGENTS.md proposals, and the index.
+- [x] 7. **Close out.** Result, what we learned, the data model lines, the AGENTS.md proposals, and the index.
 
 ## Files
 
@@ -289,8 +289,48 @@ In a chat, a user picks a done ad, presses Edit, and the composer switches to ed
 
 ## Result
 
-Filled at close-out.
+**What shipped.** In a chat, Edit on a done ad puts the composer in edit mode for the selected version, with Edit, Background and Remove chips. Each press is a message and one job, saved privately at `generations/<generationId>` as a new `Asset` whose parent is the version it came from. A version strip under the preview shows V1 up to the selected version and forward along its newest branch, and picking an older version and editing again makes a branch. Every check is green: `check:effects`, `check:brief`, `check:edits`, `check:jobs`, `check:auth`, lint, typecheck and build. There is no migration.
+
+**End to end** (the `+clerk_test` user, the plan 07 chat "Untitled ad", Variation 1):
+
+| Step | Press | Result | Time |
+|---|---|---|---|
+| 1 | Edit "make the headline gold" on V1 | V2: gold headline, everything else kept | 30.4 s |
+| 2 | Remove "the shadow" on V2 | Failed: 401 "Unauthenticated access" (see below). The Retry gave V3 | 3.3 s, then 5.0 s |
+| 3 | Background "a calm blue studio backdrop" on V3 | V4: a good blue set, **but the drawn headline was destroyed** ("SPIR" fragments) | 20.3 s |
+| 4 | Back to V1 in the strip, Edit "make the bottle cap gold" | V2′: gold cap, headline intact. The strip shows V1 → V2′ | 27.8 s |
+
+Confirmed:
+- Each Asset's `parentId` is right (V1 → V2 → V3 → V4, and V1 → V2′).
+- Each job saved its `providerPrompt` and `promptTemplate`.
+- All 5 images are `authenticated`, with no public copy, and match their rows (version and bytes), so V1 is untouched.
+- The centered square crops of V2 and V2′ keep the whole headline.
+- All 4 downloads answer 200.
+- The layout has no overflow at 1440, 1024 or 390 px.
+
+**Differences from the plan:**
+- **Effect URLs are signed over the decoded prompt.** The first real Remove was refused with 401 "Unauthenticated access". Cloudinary checks a generative effect's signature over `prompt_the shadow` while the URL carries `prompt_the%20shadow`. Step 1's text overlay (`l_text`) had accepted the encoded signature, so the two are signed differently. `signedEffectUrl` (in `lib/cloudinary/urls.ts`) signs the decoded path. `check:effects` now proves both forms for free, because on a missing image a wrong signature answers 401 and a right one answers 404. It sends the refused one first, because the CDN caches a missing image's 404 by path, whatever the signature.
+- **Refusals keep their code.** An effect's `X-Cld-Error` fails the job as `provider_refused`, not `no_result` (`CheckResult.failed` gained `refused`).
+- **The queue has one core.** `queuePrompt` and `queueEdit` share `queueInChat` (lock, repeat, busy), and `QueuePromptResult` became `QueueResult`.
+- **`ChoiceChips` gained `fit`,** because "Background" doesn't fit the ratio chips' fixed 74 px.
+- **The Remove retry cost no AI.** It reused the cached derived image, as the design intended, in 5 s.
+
+**Open, and needs your call:**
+- **Background destroys a drawn headline,** the risk the plan named. Image Generation draws the headline into the pixels, and `e_gen_background_replace` keeps only the product as foreground. The options are those in Risks: run Background through Image Generation with a `background-2` brief ("replace only the background, keep the product and headline exactly"), which costs 5 quota units per press, or keep the effect for ads without a headline and redraw the headline when the headline overlay plan lands.
+- **Remove "the shadow" changed little:** the wall shadow stayed. Cloudinary says results "may not be 100% accurate". Wording like "the shadow on the wall" may do better.
+
+**Spent:**
+- 2 Image Generation images (the two Edits, 10 quota units).
+- 1 Remove (50 transformations): it ran on the probe that found the signing rule, and the job's retry reused it.
+- 1 Background (230 transformations).
+- About 6 uploads from a URL and about 25 standard transformations in `check:effects` runs.
+- The refused Remove started nothing.
+- 4 AI results in all, within the budget of 5. 0 app credits.
+
+**Not from this plan:** the design system page overflows by 76 px at 1024 px, because of plan 01's typography specimen. The studio pages don't.
+
+**One prompt that would have produced this:** "Make Edit, Background and Remove work on the selected ad. Edit is an Image Generation task (same model and size as Generate) from the selected version with a versioned edit template; Background and Remove are `e_gen_background_replace` (seed per job) and `e_gen_remove` (with the shadow), requested through a signed URL signed over the decoded prompt, polled until 200 and saved by uploading from that URL into `generations/<id>` with `overwrite=false`. Each press is a message and one job whose result is a new Asset with `parentId` = the source. Add a composer edit mode with the three chips and a version strip (V1 to the selection, then the newest branch). Prove it with free checks, then 4 real presses including a branch."
 
 ## What we learned
 
-Filled at close-out.
+An edit is just a job whose source is a result. The message, job and asset path from Generate carried three new actions without a schema change, and version history fell out of one `parentId` column. Caching made the effects safe to repeat: identical delivery URLs never count twice, so a GET could be the "start", and a cached derived image made both the save and the retry free. The two surprises, effect signatures over the decoded path and a background replace that treats drawn text as background, only showed up on real calls. That's why every plan keeps a small real budget after the free checks.
