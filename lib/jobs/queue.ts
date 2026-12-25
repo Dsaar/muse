@@ -37,7 +37,7 @@ export async function touchChatOf(tx: Tx, userId: string, messageId: string): Pr
 export async function insertGenerateMessage(
   tx: Tx,
   userId: string,
-  input: { chatId: string; sourceAssetId: string; prompt: string; idempotencyKey: string },
+  input: { chatId: string; sourceAssetId: string; prompt: string | null; idempotencyKey: string },
 ): Promise<{ messageId: string; generationIds: string[] }> {
   const message = await tx.orm.public.Message.create({
     userId,
@@ -80,7 +80,7 @@ export type QueuePromptResult =
  */
 export async function queuePrompt(
   userId: string,
-  input: { chatId: string; prompt: string; idempotencyKey: string },
+  input: { chatId: string; prompt: string | null; idempotencyKey: string },
 ): Promise<QueuePromptResult> {
   await io();
   try {

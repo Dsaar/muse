@@ -2,7 +2,8 @@
  * Running one job, from queued to succeeded or failed. Each step is its own database
  * statement or transaction, and no transaction spans a Cloudinary call (invariant 5):
  *
- *   claim (queued → running)  →  start [network, at most once]  →  save the task id
+ *   claim (queued → running)  →  wait briefly for the product read  →  save the brief
+ *   →  start [network, at most once]  →  save the task id
  *   →  check every 2 s [network]  →  make private [network]  →  complete (running → succeeded + Asset)
  *
  * Every transition is a compare and set on the expected status (invariant 4): 0 rows
@@ -12,10 +13,12 @@
  *
  * Runs in after() and in scripts, so it never calls io(): there's no prerender here.
  */
+import { buildBrief } from "@/lib/actions/brief";
 import { generateRequest } from "@/lib/actions/generate";
 import { checkGeneration, findResult, makePrivate, startGeneration, type CheckResult } from "@/lib/cloudinary/generation";
 import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
 import { isUniqueViolation } from "@/lib/data/errors";
+import { awaitRead } from "@/lib/data/product-reads";
 import { db } from "@/prisma/db";
 import { touchChatOf } from "./queue";
 
@@ -167,8 +170,8 @@ export async function runJob(userId: string, generationId: string): Promise<"ran
     const job = await db.orm.public.Generation.where({ id: generationId, userId }).first();
     const message = job ? await db.orm.public.Message.where({ id: job.messageId, userId }).first() : null;
     const source = message ? await db.orm.public.Asset.where({ id: message.sourceAssetId, userId }).first() : null;
-    if (!message?.prompt || !source) {
-      await failJob(userId, generationId, "provider_refused", "The job's prompt or product photo is missing.");
+    if (!job || !message || !source) {
+      await failJob(userId, generationId, "provider_refused", "The job's message or product photo is missing.");
       return "ran";
     }
     // The dev seed's photos are local files that Cloudinary has never seen: don't even ask.
@@ -177,10 +180,18 @@ export async function runJob(userId: string, generationId: string): Promise<"ran
       return "ran";
     }
 
+    // The brief (plan 07): the read's facts if it's ready within a few seconds, else none.
+    const facts = await awaitRead(userId, source.publicId);
+    const brief = buildBrief({ userPrompt: message.prompt, facts, slot: job.slot });
+    // Saved before the start, so the stored text is exactly what Cloudinary receives.
+    const saved = await db.orm.public.Generation.where({ id: generationId, userId, status: "running" }).updateAndCount({
+      providerPrompt: brief.prompt,
+      promptTemplate: brief.template,
+    });
+    if (saved === 0) return "ran"; // Recovery already resolved it: don't start.
+
     sent = true;
-    const start = await startGeneration(
-      generateRequest({ generationId, sourceAssetId: source.cloudinaryAssetId, userPrompt: message.prompt }),
-    );
+    const start = await startGeneration(generateRequest({ generationId, sourceAssetId: source.cloudinaryAssetId, prompt: brief.prompt }));
     if (start.kind === "refused") {
       log(generationId, `start refused: ${start.message}`);
       await failJob(userId, generationId, "provider_refused", start.message);

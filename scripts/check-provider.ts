@@ -15,6 +15,7 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline/promises";
+import { buildBrief } from "../lib/actions/brief";
 import { generateRequest, GENERATE_MODEL } from "../lib/actions/generate";
 import { checkGeneration, findResult, makePrivate, resultPublicId, startGeneration } from "../lib/cloudinary/generation";
 import { adminGet, generateApi, unixSeconds, uploadApiPost } from "../lib/cloudinary/http";
@@ -65,7 +66,8 @@ async function main() {
 
     // 2. Start once.
     const started = Date.now();
-    const request = generateRequest({ generationId, sourceAssetId: assetId, userPrompt: "On a sunlit marble kitchen counter, soft morning light, lemons beside it" });
+    const { prompt } = buildBrief({ userPrompt: "On a sunlit marble kitchen counter, soft morning light, lemons beside it", facts: null, slot: 1 });
+    const request = generateRequest({ generationId, sourceAssetId: assetId, prompt });
     const start = await startGeneration(request);
     report(start.kind === "started", "Start accepted", `${JSON.stringify(start)} in ${seconds(started)}`);
     if (start.kind !== "started") return;

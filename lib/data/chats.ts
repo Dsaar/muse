@@ -27,7 +27,7 @@ export function titleFromPrompt(prompt: string): string {
  */
 export async function createChatWithUpload(
   userId: string,
-  input: { upload: VerifiedUpload; title: string; originalFilename: string | null; prompt: string; idempotencyKey: string },
+  input: { upload: VerifiedUpload; title: string; originalFilename: string | null; prompt: string | null; idempotencyKey: string },
 ): Promise<{ chatId: string; generationIds: string[] }> {
   await io();
   const { upload, title, originalFilename } = input;

@@ -49,7 +49,7 @@ export async function resumeStuck(userId: string, messageId: string): Promise<nu
   return stuck.length;
 }
 
-/** Recovers every stuck job, for every user (npm run sweep). */
+/** Recovers every stuck job, for every user (npm run sweep). Stale product reads are failed by failStaleReads. */
 export async function sweepStuck(): Promise<number> {
   const jobs = await db.orm.public.Generation.where((g) => g.status.in(["queued", "running"])).all();
   const now = Date.now();

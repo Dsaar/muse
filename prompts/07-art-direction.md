@@ -216,7 +216,7 @@ With 500 characters from the user, the whole prompt stays under about 2,600 char
   - The read parser accepts a clean answer and a fenced one, and refuses extra keys, a bad category, 5 colors and an instruction-like product string.
 
   (check: all green, 0 spent)
-- [ ] 4. `lib/data/product-reads.ts` (`startRead`, `finishRead`, `failRead`, `awaitRead`) and `lib/jobs/read.ts` (`runRead`). `runJob` builds the brief, saves the prompt by compare and set, and starts with it. `generateRequest` takes the built prompt. The sweep marks stale reads failed. `check:jobs` gains, with refused starts only:
+- [x] 4. `lib/data/product-reads.ts` (`startRead`, `finishRead`, `failRead`, `awaitRead`) and `lib/jobs/read.ts` (`runRead`). `runJob` builds the brief, saves the prompt by compare and set, and starts with it. `generateRequest` takes the built prompt. The sweep marks stale reads failed. `check:jobs` gains, with refused starts only:
   - A refused job still has `providerPrompt` and `promptTemplate = brief-1`.
   - A job with a `reading` row waits, then runs without facts within 12 s.
   - A ready read's facts appear in the saved prompt.
