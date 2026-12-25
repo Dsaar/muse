@@ -43,6 +43,35 @@ enum CreditReason {
   adjustment = "adjustment"
 }
 
+enum ProductReadStatus {
+  @@type("pg/text@1")
+  reading = "reading"
+  ready   = "ready"
+  failed  = "failed"
+}
+
+enum ProductCategory {
+  @@type("pg/text@1")
+  beauty              = "beauty"
+  fragrance           = "fragrance"
+  apparel             = "apparel"
+  footwear            = "footwear"
+  jewelry_accessories = "jewelry_accessories"
+  bags                = "bags"
+  electronics         = "electronics"
+  home                = "home"
+  kitchen             = "kitchen"
+  food                = "food"
+  beverage            = "beverage"
+  health              = "health"
+  sports_outdoors     = "sports_outdoors"
+  toys_baby           = "toys_baby"
+  pet                 = "pet"
+  tools_auto          = "tools_auto"
+  stationery_books    = "stationery_books"
+  other               = "other"
+}
+
 model User {
   id        String    @id
   createdAt DateTime  @default(now())
@@ -52,6 +81,7 @@ model User {
   usage         Usage[]
   creditEntries CreditEntry[]
   generations   Generation[]
+  productReads  ProductRead[]
 }
 
 model Chat {
@@ -93,7 +123,8 @@ model Message {
   @@index([sourceAssetId], unique: true, where: sql`kind = 'fill169'`, name: "message_fill169_once")
   @@index([chatId, createdAt])
   @@check(expression: sql`prompt IS NULL OR char_length(prompt) <= 500`, name: "message_prompt_length")
-  @@check(expression: sql`(kind IN ('generate', 'edit', 'remove') AND prompt IS NOT NULL) OR kind = 'background' OR (kind = 'fill169' AND prompt IS NULL)`, name: "message_prompt_by_kind")
+  @@check(expression: sql`(kind IN ('edit', 'remove') AND prompt IS NOT NULL) OR kind IN ('generate', 'background') OR (kind = 'fill169' AND prompt IS NULL)`, name: "message_prompt_by_kind")
+  @@check(expression: sql`prompt IS NULL OR char_length(btrim(prompt)) >= 1`, name: "message_prompt_not_blank")
   @@check(expression: sql`"variationCount" BETWEEN 1 AND 4 AND (kind = 'generate' OR "variationCount" = 1)`, name: "message_variation_count")
 }
 
@@ -109,6 +140,8 @@ model Generation {
   providerTaskId String?
   errorCode      String?
   errorMessage   String?
+  providerPrompt String?
+  promptTemplate String?
   createdAt      DateTime         @default(now())
   startedAt      DateTime?
   finishedAt     DateTime?
@@ -127,6 +160,9 @@ model Generation {
   @@check(expression: sql`("finishedAt" IS NOT NULL) = (status IN ('succeeded', 'failed'))`, name: "generation_finished_when_final")
   @@check(expression: sql`status = 'failed' OR ("errorCode" IS NULL AND "errorMessage" IS NULL)`, name: "generation_error_only_failed")
   @@check(expression: sql`"errorMessage" IS NULL OR char_length("errorMessage") <= 500`, name: "generation_error_message_length")
+  @@check(expression: sql`("providerPrompt" IS NULL) = ("promptTemplate" IS NULL)`, name: "generation_prompt_with_template")
+  @@check(expression: sql`"providerPrompt" IS NULL OR char_length("providerPrompt") <= 4000`, name: "generation_prompt_length")
+  @@check(expression: sql`status <> 'queued' OR "providerPrompt" IS NULL`, name: "generation_prompt_after_claim")
 }
 
 model Asset {
@@ -193,4 +229,29 @@ model CreditEntry {
   @@index([userId, periodStart])
   @@check(expression: sql`note IS NULL OR char_length(note) <= 200`, name: "credit_entry_note_length")
   @@check(expression: sql`(reason = 'charge' AND delta > 0) OR (reason = 'refund' AND delta < 0) OR (reason = 'grant' AND delta > 0 AND note IS NOT NULL) OR (reason = 'adjustment' AND delta <> 0 AND note IS NOT NULL)`, name: "credit_entry_reason_rules")
+}
+
+model ProductRead {
+  id            Uuid              @id @onCreate(uuid(7))
+  userId        String
+  publicId      String            @unique
+  status        ProductReadStatus
+  product       String?
+  category      ProductCategory?
+  colors        String[]
+  materials     String[]
+  schemaVersion Int(storage: int2)
+  errorCode     String?
+  createdAt     DateTime          @default(now())
+  finishedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt], where: sql`status = 'reading'`, name: "product_read_sweep")
+  @@check(expression: sql`status <> 'ready' OR (product IS NOT NULL AND category IS NOT NULL AND cardinality(colors) BETWEEN 1 AND 4)`, name: "product_read_ready_has_facts")
+  @@check(expression: sql`cardinality(colors) <= 4 AND cardinality(materials) <= 3`, name: "product_read_list_sizes")
+  @@check(expression: sql`product IS NULL OR char_length(product) BETWEEN 2 AND 60`, name: "product_read_product_length")
+  @@check(expression: sql`("finishedAt" IS NOT NULL) = (status IN ('ready', 'failed'))`, name: "product_read_finished_when_final")
+  @@check(expression: sql`status = 'failed' OR "errorCode" IS NULL`, name: "product_read_error_only_failed")
+  @@check(expression: sql`"errorCode" IS NULL OR char_length("errorCode") <= 40`, name: "product_read_error_code_length")
 }

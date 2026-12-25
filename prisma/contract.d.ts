@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d61ee693f343d3e69ac22115694a0f76b8cf254e70ddb4a849b74fcf5d509757'>;
+  StorageHashBase<'f05488342e2127fa3a24781697c294e6e7ff99447861ac9c5f20c0ba3e741a2e'>;
 export type ExecutionHash =
-  ExecutionHashBase<'c3d05dda84d0e93692e5a1a7fabd42b1197cad30fa380c587fc8fc4a8b06d399'>;
+  ExecutionHashBase<'90cfc69921c157ccdc5f5e781fe816be3efe9c91d29397d7edb46ef87eef430e'>;
 export type ProfileHash =
   ProfileHashBase<'920532fde7341fbe4f5288c999ab3fa01252b7c83634ff4234ad3e8c751e2cc7'>;
 
@@ -321,6 +321,52 @@ type FieldTypeOverrides = {
           readonly input: 'generate' | 'edit' | 'background' | 'remove' | 'fill169';
         };
       };
+      readonly ProductRead: {
+        readonly category: {
+          readonly output:
+            | 'beauty'
+            | 'fragrance'
+            | 'apparel'
+            | 'footwear'
+            | 'jewelry_accessories'
+            | 'bags'
+            | 'electronics'
+            | 'home'
+            | 'kitchen'
+            | 'food'
+            | 'beverage'
+            | 'health'
+            | 'sports_outdoors'
+            | 'toys_baby'
+            | 'pet'
+            | 'tools_auto'
+            | 'stationery_books'
+            | 'other';
+          readonly input:
+            | 'beauty'
+            | 'fragrance'
+            | 'apparel'
+            | 'footwear'
+            | 'jewelry_accessories'
+            | 'bags'
+            | 'electronics'
+            | 'home'
+            | 'kitchen'
+            | 'food'
+            | 'beverage'
+            | 'health'
+            | 'sports_outdoors'
+            | 'toys_baby'
+            | 'pet'
+            | 'tools_auto'
+            | 'stationery_books'
+            | 'other';
+        };
+        readonly status: {
+          readonly output: 'reading' | 'ready' | 'failed';
+          readonly input: 'reading' | 'ready' | 'failed';
+        };
+      };
     };
   };
 };
@@ -368,6 +414,52 @@ type ColumnTypeOverrides = {
       readonly kind: {
         readonly output: 'generate' | 'edit' | 'background' | 'remove' | 'fill169';
         readonly input: 'generate' | 'edit' | 'background' | 'remove' | 'fill169';
+      };
+    };
+    readonly ProductRead: {
+      readonly category: {
+        readonly output:
+          | 'beauty'
+          | 'fragrance'
+          | 'apparel'
+          | 'footwear'
+          | 'jewelry_accessories'
+          | 'bags'
+          | 'electronics'
+          | 'home'
+          | 'kitchen'
+          | 'food'
+          | 'beverage'
+          | 'health'
+          | 'sports_outdoors'
+          | 'toys_baby'
+          | 'pet'
+          | 'tools_auto'
+          | 'stationery_books'
+          | 'other';
+        readonly input:
+          | 'beauty'
+          | 'fragrance'
+          | 'apparel'
+          | 'footwear'
+          | 'jewelry_accessories'
+          | 'bags'
+          | 'electronics'
+          | 'home'
+          | 'kitchen'
+          | 'food'
+          | 'beverage'
+          | 'health'
+          | 'sports_outdoors'
+          | 'toys_baby'
+          | 'pet'
+          | 'tools_auto'
+          | 'stationery_books'
+          | 'other';
+      };
+      readonly status: {
+        readonly output: 'reading' | 'ready' | 'failed';
+        readonly input: 'reading' | 'ready' | 'failed';
       };
     };
   };
@@ -450,6 +542,8 @@ export namespace Models {
     id: FieldOutputTypes['public']['Generation']['id'];
     idempotencyKey: FieldOutputTypes['public']['Generation']['idempotencyKey'];
     messageId: FieldOutputTypes['public']['Generation']['messageId'];
+    promptTemplate: FieldOutputTypes['public']['Generation']['promptTemplate'];
+    providerPrompt: FieldOutputTypes['public']['Generation']['providerPrompt'];
     providerTaskId: FieldOutputTypes['public']['Generation']['providerTaskId'];
     retryOfId: FieldOutputTypes['public']['Generation']['retryOfId'];
     slot: FieldOutputTypes['public']['Generation']['slot'];
@@ -479,6 +573,22 @@ export namespace Models {
     sourceAsset: public_Asset;
     readonly [RelationKeys]?: 'chat' | 'generations' | 'sourceAsset';
   };
+  export type public_ProductRead = {
+    category: FieldOutputTypes['public']['ProductRead']['category'];
+    colors: FieldOutputTypes['public']['ProductRead']['colors'];
+    createdAt: FieldOutputTypes['public']['ProductRead']['createdAt'];
+    errorCode: FieldOutputTypes['public']['ProductRead']['errorCode'];
+    finishedAt: FieldOutputTypes['public']['ProductRead']['finishedAt'];
+    id: FieldOutputTypes['public']['ProductRead']['id'];
+    materials: FieldOutputTypes['public']['ProductRead']['materials'];
+    product: FieldOutputTypes['public']['ProductRead']['product'];
+    publicId: FieldOutputTypes['public']['ProductRead']['publicId'];
+    schemaVersion: FieldOutputTypes['public']['ProductRead']['schemaVersion'];
+    status: FieldOutputTypes['public']['ProductRead']['status'];
+    userId: FieldOutputTypes['public']['ProductRead']['userId'];
+    user: public_User;
+    readonly [RelationKeys]?: 'user';
+  };
   export type public_Usage = {
     granted: FieldOutputTypes['public']['Usage']['granted'];
     periodStart: FieldOutputTypes['public']['Usage']['periodStart'];
@@ -494,8 +604,9 @@ export namespace Models {
     chats: public_Chat[];
     creditEntries: public_CreditEntry[];
     generations: public_Generation[];
+    productReads: public_ProductRead[];
     usage: public_Usage[];
-    readonly [RelationKeys]?: 'chats' | 'creditEntries' | 'generations' | 'usage';
+    readonly [RelationKeys]?: 'chats' | 'creditEntries' | 'generations' | 'productReads' | 'usage';
   };
 }
 
@@ -506,6 +617,7 @@ export declare const models: {
     CreditEntry: Models.public_CreditEntry;
     Generation: Models.public_Generation;
     Message: Models.public_Message;
+    ProductRead: Models.public_ProductRead;
     Usage: Models.public_Usage;
     User: Models.public_User;
   };
@@ -962,6 +1074,18 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly promptTemplate: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly providerPrompt: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly providerTaskId: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1183,6 +1307,116 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly ProductRead: {
+              columns: {
+                readonly category: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly colors: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: { readonly elementNullable: false };
+                };
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly errorCode: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly finishedAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly materials: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: { readonly elementNullable: false };
+                };
+                readonly product: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly publicId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly schemaVersion: {
+                  readonly dataType: 'pg/int2';
+                  readonly codecId: 'pg/int2@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly status: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly userId: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['publicId'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'ProductRead_userId_idx_a489d58a';
+                  readonly prefix: 'ProductRead_userId_idx';
+                  readonly columns: readonly ['userId'];
+                  readonly unique: false;
+                },
+                {
+                  readonly name: 'product_read_sweep_7ac371a9';
+                  readonly prefix: 'product_read_sweep';
+                  readonly columns: readonly ['status', 'createdAt'];
+                  readonly where: "status = 'reading'";
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'ProductRead';
+                    readonly columns: readonly ['userId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'User';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly Usage: {
               columns: {
                 readonly granted: {
@@ -1294,6 +1528,33 @@ type ContractBase = Omit<
               readonly kind: 'valueSet';
               readonly values: readonly ['generate', 'edit', 'background', 'remove', 'fill169'];
             };
+            readonly ProductCategory: {
+              readonly kind: 'valueSet';
+              readonly values: readonly [
+                'beauty',
+                'fragrance',
+                'apparel',
+                'footwear',
+                'jewelry_accessories',
+                'bags',
+                'electronics',
+                'home',
+                'kitchen',
+                'food',
+                'beverage',
+                'health',
+                'sports_outdoors',
+                'toys_baby',
+                'pet',
+                'tools_auto',
+                'stationery_books',
+                'other',
+              ];
+            };
+            readonly ProductReadStatus: {
+              readonly kind: 'valueSet';
+              readonly values: readonly ['reading', 'ready', 'failed'];
+            };
           };
         };
       };
@@ -1316,6 +1577,10 @@ type ContractBase = Omit<
       readonly model: 'Generation';
     };
     readonly Message: { readonly namespace: 'public' & NamespaceId; readonly model: 'Message' };
+    readonly ProductRead: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'ProductRead';
+    };
     readonly Usage: { readonly namespace: 'public' & NamespaceId; readonly model: 'Usage' };
     readonly User: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
   };
@@ -1703,6 +1968,14 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly promptTemplate: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly providerPrompt: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly providerTaskId: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1814,6 +2087,8 @@ type ContractBase = Omit<
                 readonly id: { readonly column: 'id' };
                 readonly idempotencyKey: { readonly column: 'idempotencyKey' };
                 readonly messageId: { readonly column: 'messageId' };
+                readonly promptTemplate: { readonly column: 'promptTemplate' };
+                readonly providerPrompt: { readonly column: 'providerPrompt' };
                 readonly providerTaskId: { readonly column: 'providerTaskId' };
                 readonly retryOfId: { readonly column: 'retryOfId' };
                 readonly slot: { readonly column: 'slot' };
@@ -1916,6 +2191,97 @@ type ContractBase = Omit<
               };
             };
           };
+          readonly ProductRead: {
+            readonly fields: {
+              readonly category: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly colors: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+                readonly many: { readonly elementNullable: false };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly errorCode: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly finishedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly materials: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+                readonly many: { readonly elementNullable: false };
+              };
+              readonly product: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly publicId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly schemaVersion: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int2@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly userId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly user: {
+                readonly to: { readonly namespace: 'public' & NamespaceId; readonly model: 'User' };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['userId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'ProductRead';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly category: { readonly column: 'category' };
+                readonly colors: { readonly column: 'colors' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly errorCode: { readonly column: 'errorCode' };
+                readonly finishedAt: { readonly column: 'finishedAt' };
+                readonly id: { readonly column: 'id' };
+                readonly materials: { readonly column: 'materials' };
+                readonly product: { readonly column: 'product' };
+                readonly publicId: { readonly column: 'publicId' };
+                readonly schemaVersion: { readonly column: 'schemaVersion' };
+                readonly status: { readonly column: 'status' };
+                readonly userId: { readonly column: 'userId' };
+              };
+            };
+          };
           readonly Usage: {
             readonly fields: {
               readonly granted: {
@@ -2011,6 +2377,17 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['userId'];
                 };
               };
+              readonly productReads: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'ProductRead';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['userId'];
+                };
+              };
               readonly usage: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -2078,6 +2455,37 @@ type ContractBase = Omit<
               { readonly name: 'fill169'; readonly value: 'fill169' },
             ];
           };
+          readonly ProductCategory: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'beauty'; readonly value: 'beauty' },
+              { readonly name: 'fragrance'; readonly value: 'fragrance' },
+              { readonly name: 'apparel'; readonly value: 'apparel' },
+              { readonly name: 'footwear'; readonly value: 'footwear' },
+              { readonly name: 'jewelry_accessories'; readonly value: 'jewelry_accessories' },
+              { readonly name: 'bags'; readonly value: 'bags' },
+              { readonly name: 'electronics'; readonly value: 'electronics' },
+              { readonly name: 'home'; readonly value: 'home' },
+              { readonly name: 'kitchen'; readonly value: 'kitchen' },
+              { readonly name: 'food'; readonly value: 'food' },
+              { readonly name: 'beverage'; readonly value: 'beverage' },
+              { readonly name: 'health'; readonly value: 'health' },
+              { readonly name: 'sports_outdoors'; readonly value: 'sports_outdoors' },
+              { readonly name: 'toys_baby'; readonly value: 'toys_baby' },
+              { readonly name: 'pet'; readonly value: 'pet' },
+              { readonly name: 'tools_auto'; readonly value: 'tools_auto' },
+              { readonly name: 'stationery_books'; readonly value: 'stationery_books' },
+              { readonly name: 'other'; readonly value: 'other' },
+            ];
+          };
+          readonly ProductReadStatus: {
+            readonly codecId: 'pg/text@1';
+            readonly members: readonly [
+              { readonly name: 'reading'; readonly value: 'reading' },
+              { readonly name: 'ready'; readonly value: 'ready' },
+              { readonly name: 'failed'; readonly value: 'failed' },
+            ];
+          };
         };
         readonly enumMemberTypes?: {
           readonly AssetFormat: readonly [
@@ -2107,6 +2515,31 @@ type ContractBase = Omit<
             { readonly name: 'background'; readonly value: 'background' },
             { readonly name: 'remove'; readonly value: 'remove' },
             { readonly name: 'fill169'; readonly value: 'fill169' },
+          ];
+          readonly ProductCategory: readonly [
+            { readonly name: 'beauty'; readonly value: 'beauty' },
+            { readonly name: 'fragrance'; readonly value: 'fragrance' },
+            { readonly name: 'apparel'; readonly value: 'apparel' },
+            { readonly name: 'footwear'; readonly value: 'footwear' },
+            { readonly name: 'jewelry_accessories'; readonly value: 'jewelry_accessories' },
+            { readonly name: 'bags'; readonly value: 'bags' },
+            { readonly name: 'electronics'; readonly value: 'electronics' },
+            { readonly name: 'home'; readonly value: 'home' },
+            { readonly name: 'kitchen'; readonly value: 'kitchen' },
+            { readonly name: 'food'; readonly value: 'food' },
+            { readonly name: 'beverage'; readonly value: 'beverage' },
+            { readonly name: 'health'; readonly value: 'health' },
+            { readonly name: 'sports_outdoors'; readonly value: 'sports_outdoors' },
+            { readonly name: 'toys_baby'; readonly value: 'toys_baby' },
+            { readonly name: 'pet'; readonly value: 'pet' },
+            { readonly name: 'tools_auto'; readonly value: 'tools_auto' },
+            { readonly name: 'stationery_books'; readonly value: 'stationery_books' },
+            { readonly name: 'other'; readonly value: 'other' },
+          ];
+          readonly ProductReadStatus: readonly [
+            { readonly name: 'reading'; readonly value: 'reading' },
+            { readonly name: 'ready'; readonly value: 'ready' },
+            { readonly name: 'failed'; readonly value: 'failed' },
           ];
         };
       };
@@ -2178,6 +2611,14 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'Message';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'ProductRead';
             readonly field: 'id';
             readonly namespace: 'public';
           };

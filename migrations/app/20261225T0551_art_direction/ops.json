@@ -1,0 +1,654 @@
+[
+  {
+    "id": "dropCheckConstraint.Message.message_prompt_by_kind_92519566",
+    "label": "Drop check constraint \"message_prompt_by_kind_92519566\" on \"Message\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "message_prompt_by_kind_92519566",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"message_prompt_by_kind_92519566\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "message_prompt_by_kind_92519566",
+          "public",
+          "\"public\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"message_prompt_by_kind_92519566\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"message_prompt_by_kind_92519566\"",
+        "sql": "ALTER TABLE \"public\".\"Message\" DROP CONSTRAINT \"message_prompt_by_kind_92519566\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"message_prompt_by_kind_92519566\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "message_prompt_by_kind_92519566",
+          "public",
+          "\"public\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"message_prompt_by_kind_92519566\" on \"Message\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ProductRead",
+    "label": "Create table \"ProductRead\"",
+    "summary": "Creates table \"ProductRead\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ProductRead"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ProductRead\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ProductRead\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ProductRead\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ProductRead\"",
+        "sql": "CREATE TABLE \"public\".\"ProductRead\" (\n  \"category\" text,\n  \"colors\" text[] NOT NULL,\n  \"createdAt\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"errorCode\" text,\n  \"finishedAt\" timestamptz(3),\n  \"id\" uuid NOT NULL,\n  \"materials\" text[] NOT NULL,\n  \"product\" text,\n  \"publicId\" text NOT NULL,\n  \"schemaVersion\" int2 NOT NULL,\n  \"status\" text NOT NULL,\n  \"userId\" text NOT NULL,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"ProductRead_category_check_3581b497\" CHECK (\"category\" IN ('beauty', 'fragrance', 'apparel', 'footwear', 'jewelry_accessories', 'bags', 'electronics', 'home', 'kitchen', 'food', 'beverage', 'health', 'sports_outdoors', 'toys_baby', 'pet', 'tools_auto', 'stationery_books', 'other')),\n  CONSTRAINT \"ProductRead_colors_elem_not_null_7d4593f4\" CHECK (array_position(\"colors\", NULL) IS NULL),\n  CONSTRAINT \"ProductRead_materials_elem_not_null_9b94a87d\" CHECK (array_position(\"materials\", NULL) IS NULL),\n  CONSTRAINT \"ProductRead_status_check_994c13ad\" CHECK (\"status\" IN ('reading', 'ready', 'failed')),\n  CONSTRAINT \"product_read_error_code_length_4637b2f0\" CHECK (\"errorCode\" IS NULL OR char_length(\"errorCode\") <= 40),\n  CONSTRAINT \"product_read_error_only_failed_3703aa6e\" CHECK (status = 'failed' OR \"errorCode\" IS NULL),\n  CONSTRAINT \"product_read_finished_when_final_62f11951\" CHECK ((\"finishedAt\" IS NOT NULL) = (status IN ('ready', 'failed'))),\n  CONSTRAINT \"product_read_list_sizes_2dd3b62f\" CHECK (cardinality(colors) <= 4 AND cardinality(materials) <= 3),\n  CONSTRAINT \"product_read_product_length_580622c4\" CHECK (product IS NULL OR char_length(product) BETWEEN 2 AND 60),\n  CONSTRAINT \"product_read_ready_has_facts_e89797bb\" CHECK (status <> 'ready' OR (product IS NOT NULL AND category IS NOT NULL AND cardinality(colors) BETWEEN 1 AND 4))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ProductRead\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"ProductRead\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ProductRead\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "column.public.Generation.promptTemplate",
+    "label": "Add column \"promptTemplate\" to \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "promptTemplate",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"promptTemplate\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Generation",
+          "promptTemplate"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"promptTemplate\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"promptTemplate\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" ADD COLUMN \"promptTemplate\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"promptTemplate\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Generation",
+          "promptTemplate"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"promptTemplate\" on \"Generation\""
+        }
+      },
+      {
+        "description": "verify column \"promptTemplate\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Generation",
+          "promptTemplate",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.Generation.providerPrompt",
+    "label": "Add column \"providerPrompt\" to \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "providerPrompt",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"providerPrompt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Generation",
+          "providerPrompt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"providerPrompt\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"providerPrompt\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" ADD COLUMN \"providerPrompt\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"providerPrompt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "Generation",
+          "providerPrompt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"providerPrompt\" on \"Generation\""
+        }
+      },
+      {
+        "description": "verify column \"providerPrompt\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "Generation",
+          "providerPrompt",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Generation.generation_prompt_after_claim_c040041e",
+    "label": "Add check constraint \"generation_prompt_after_claim_c040041e\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "generation_prompt_after_claim_c040041e",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"generation_prompt_after_claim_c040041e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "generation_prompt_after_claim_c040041e",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"generation_prompt_after_claim_c040041e\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"generation_prompt_after_claim_c040041e\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" ADD CONSTRAINT \"generation_prompt_after_claim_c040041e\" CHECK (status <> 'queued' OR \"providerPrompt\" IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"generation_prompt_after_claim_c040041e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "generation_prompt_after_claim_c040041e",
+          "public",
+          "\"public\".\"Generation\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Generation.generation_prompt_length_47dab3a7",
+    "label": "Add check constraint \"generation_prompt_length_47dab3a7\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "generation_prompt_length_47dab3a7",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"generation_prompt_length_47dab3a7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "generation_prompt_length_47dab3a7",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"generation_prompt_length_47dab3a7\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"generation_prompt_length_47dab3a7\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" ADD CONSTRAINT \"generation_prompt_length_47dab3a7\" CHECK (\"providerPrompt\" IS NULL OR char_length(\"providerPrompt\") <= 4000)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"generation_prompt_length_47dab3a7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "generation_prompt_length_47dab3a7",
+          "public",
+          "\"public\".\"Generation\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Generation.generation_prompt_with_template_11a3b55c",
+    "label": "Add check constraint \"generation_prompt_with_template_11a3b55c\" on \"Generation\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "generation_prompt_with_template_11a3b55c",
+        "table": "Generation"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"generation_prompt_with_template_11a3b55c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "generation_prompt_with_template_11a3b55c",
+          "public",
+          "\"public\".\"Generation\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"generation_prompt_with_template_11a3b55c\" on \"Generation\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"generation_prompt_with_template_11a3b55c\"",
+        "sql": "ALTER TABLE \"public\".\"Generation\" ADD CONSTRAINT \"generation_prompt_with_template_11a3b55c\" CHECK ((\"providerPrompt\" IS NULL) = (\"promptTemplate\" IS NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"generation_prompt_with_template_11a3b55c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "generation_prompt_with_template_11a3b55c",
+          "public",
+          "\"public\".\"Generation\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Message.message_prompt_by_kind_b199ee05",
+    "label": "Add check constraint \"message_prompt_by_kind_b199ee05\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "message_prompt_by_kind_b199ee05",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"message_prompt_by_kind_b199ee05\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "message_prompt_by_kind_b199ee05",
+          "public",
+          "\"public\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"message_prompt_by_kind_b199ee05\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"message_prompt_by_kind_b199ee05\"",
+        "sql": "ALTER TABLE \"public\".\"Message\" ADD CONSTRAINT \"message_prompt_by_kind_b199ee05\" CHECK ((kind IN ('edit', 'remove') AND prompt IS NOT NULL) OR kind IN ('generate', 'background') OR (kind = 'fill169' AND prompt IS NULL))"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"message_prompt_by_kind_b199ee05\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "message_prompt_by_kind_b199ee05",
+          "public",
+          "\"public\".\"Message\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.Message.message_prompt_not_blank_fcdd41ce",
+    "label": "Add check constraint \"message_prompt_not_blank_fcdd41ce\" on \"Message\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "message_prompt_not_blank_fcdd41ce",
+        "table": "Message"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"message_prompt_not_blank_fcdd41ce\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "message_prompt_not_blank_fcdd41ce",
+          "public",
+          "\"public\".\"Message\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"message_prompt_not_blank_fcdd41ce\" on \"Message\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"message_prompt_not_blank_fcdd41ce\"",
+        "sql": "ALTER TABLE \"public\".\"Message\" ADD CONSTRAINT \"message_prompt_not_blank_fcdd41ce\" CHECK (prompt IS NULL OR char_length(btrim(prompt)) >= 1)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"message_prompt_not_blank_fcdd41ce\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "message_prompt_not_blank_fcdd41ce",
+          "public",
+          "\"public\".\"Message\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.ProductRead.ProductRead_publicId_key",
+    "label": "Add unique constraint on \"ProductRead\" (publicId)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "ProductRead_publicId_key",
+        "table": "ProductRead"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"ProductRead_publicId_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ProductRead_publicId_key",
+          "public",
+          "\"public\".\"ProductRead\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"ProductRead_publicId_key\" on \"ProductRead\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"ProductRead_publicId_key\"",
+        "sql": "ALTER TABLE \"public\".\"ProductRead\" ADD CONSTRAINT \"ProductRead_publicId_key\" UNIQUE (\"publicId\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"ProductRead_publicId_key\" exists on (publicId)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "ProductRead_publicId_key",
+          "public",
+          "\"public\".\"ProductRead\"",
+          "u",
+          "[\"publicId\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ProductRead.ProductRead_userId_idx_a489d58a",
+    "label": "Create index \"ProductRead_userId_idx_a489d58a\" on \"ProductRead\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ProductRead_userId_idx_a489d58a",
+        "table": "ProductRead"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ProductRead_userId_idx_a489d58a\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ProductRead_userId_idx_a489d58a\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ProductRead_userId_idx_a489d58a\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ProductRead_userId_idx_a489d58a\"",
+        "sql": "CREATE INDEX \"ProductRead_userId_idx_a489d58a\" ON \"public\".\"ProductRead\" (\"userId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ProductRead_userId_idx_a489d58a\" exists on \"ProductRead\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ProductRead_userId_idx_a489d58a\"",
+          "i",
+          "I",
+          "\"public\".\"ProductRead\"",
+          "btree",
+          "[\"userId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ProductRead.product_read_sweep_7ac371a9",
+    "label": "Create index \"product_read_sweep_7ac371a9\" on \"ProductRead\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "product_read_sweep_7ac371a9",
+        "table": "ProductRead"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"product_read_sweep_7ac371a9\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"product_read_sweep_7ac371a9\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"product_read_sweep_7ac371a9\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"product_read_sweep_7ac371a9\"",
+        "sql": "CREATE INDEX \"product_read_sweep_7ac371a9\" ON \"public\".\"ProductRead\" (\"status\", \"createdAt\") WHERE (status = 'reading')",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"product_read_sweep_7ac371a9\" exists on \"ProductRead\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"product_read_sweep_7ac371a9\"",
+          "i",
+          "I",
+          "\"public\".\"ProductRead\"",
+          "btree",
+          "[\"status\",\"createdAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ProductRead.ProductRead_userId_fkey",
+    "label": "Add foreign key \"ProductRead_userId_fkey\" on \"ProductRead\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ProductRead_userId_fkey",
+        "table": "ProductRead"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ProductRead_userId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ProductRead_userId_fkey",
+          "public",
+          "\"public\".\"ProductRead\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ProductRead_userId_fkey\" on \"ProductRead\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ProductRead_userId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ProductRead\"\nADD CONSTRAINT \"ProductRead_userId_fkey\"\nFOREIGN KEY (\"userId\")\nREFERENCES \"public\".\"User\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ProductRead_userId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ProductRead_userId_fkey",
+          "public",
+          "\"public\".\"ProductRead\"",
+          "f",
+          "[\"userId\"]",
+          "\"public\".\"User\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  }
+]

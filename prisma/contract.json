@@ -24,6 +24,10 @@
       "model": "Message",
       "namespace": "public"
     },
+    "ProductRead": {
+      "model": "ProductRead",
+      "namespace": "public"
+    },
     "Usage": {
       "model": "Usage",
       "namespace": "public"
@@ -131,6 +135,100 @@
               {
                 "name": "fill169",
                 "value": "fill169"
+              }
+            ]
+          },
+          "ProductCategory": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "beauty",
+                "value": "beauty"
+              },
+              {
+                "name": "fragrance",
+                "value": "fragrance"
+              },
+              {
+                "name": "apparel",
+                "value": "apparel"
+              },
+              {
+                "name": "footwear",
+                "value": "footwear"
+              },
+              {
+                "name": "jewelry_accessories",
+                "value": "jewelry_accessories"
+              },
+              {
+                "name": "bags",
+                "value": "bags"
+              },
+              {
+                "name": "electronics",
+                "value": "electronics"
+              },
+              {
+                "name": "home",
+                "value": "home"
+              },
+              {
+                "name": "kitchen",
+                "value": "kitchen"
+              },
+              {
+                "name": "food",
+                "value": "food"
+              },
+              {
+                "name": "beverage",
+                "value": "beverage"
+              },
+              {
+                "name": "health",
+                "value": "health"
+              },
+              {
+                "name": "sports_outdoors",
+                "value": "sports_outdoors"
+              },
+              {
+                "name": "toys_baby",
+                "value": "toys_baby"
+              },
+              {
+                "name": "pet",
+                "value": "pet"
+              },
+              {
+                "name": "tools_auto",
+                "value": "tools_auto"
+              },
+              {
+                "name": "stationery_books",
+                "value": "stationery_books"
+              },
+              {
+                "name": "other",
+                "value": "other"
+              }
+            ]
+          },
+          "ProductReadStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "reading",
+                "value": "reading"
+              },
+              {
+                "name": "ready",
+                "value": "ready"
+              },
+              {
+                "name": "failed",
+                "value": "failed"
               }
             ]
           }
@@ -782,6 +880,20 @@
                   "kind": "scalar"
                 }
               },
+              "promptTemplate": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "providerPrompt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "providerTaskId": {
                 "nullable": true,
                 "type": {
@@ -958,6 +1070,12 @@
                 },
                 "messageId": {
                   "column": "messageId"
+                },
+                "promptTemplate": {
+                  "column": "promptTemplate"
+                },
+                "providerPrompt": {
+                  "column": "providerPrompt"
                 },
                 "providerTaskId": {
                   "column": "providerTaskId"
@@ -1146,6 +1264,178 @@
               "table": "Message"
             }
           },
+          "ProductRead": {
+            "fields": {
+              "category": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "ProductCategory",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "colors": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "errorCode": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "finishedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "materials": {
+                "many": {
+                  "elementNullable": false
+                },
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "product": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "publicId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "schemaVersion": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int2@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "ProductReadStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "category": {
+                  "column": "category"
+                },
+                "colors": {
+                  "column": "colors"
+                },
+                "createdAt": {
+                  "column": "createdAt"
+                },
+                "errorCode": {
+                  "column": "errorCode"
+                },
+                "finishedAt": {
+                  "column": "finishedAt"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "materials": {
+                  "column": "materials"
+                },
+                "product": {
+                  "column": "product"
+                },
+                "publicId": {
+                  "column": "publicId"
+                },
+                "schemaVersion": {
+                  "column": "schemaVersion"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "userId": {
+                  "column": "userId"
+                }
+              },
+              "namespaceId": "public",
+              "table": "ProductRead"
+            }
+          },
           "Usage": {
             "fields": {
               "granted": {
@@ -1287,6 +1577,21 @@
                 },
                 "to": {
                   "model": "Generation",
+                  "namespace": "public"
+                }
+              },
+              "productReads": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "ProductRead",
                   "namespace": "public"
                 }
               },
@@ -1937,6 +2242,21 @@
                   "prefix": "generation_finished_when_final"
                 },
                 {
+                  "expression": "status <> 'queued' OR \"providerPrompt\" IS NULL",
+                  "name": "generation_prompt_after_claim_c040041e",
+                  "prefix": "generation_prompt_after_claim"
+                },
+                {
+                  "expression": "\"providerPrompt\" IS NULL OR char_length(\"providerPrompt\") <= 4000",
+                  "name": "generation_prompt_length_47dab3a7",
+                  "prefix": "generation_prompt_length"
+                },
+                {
+                  "expression": "(\"providerPrompt\" IS NULL) = (\"promptTemplate\" IS NULL)",
+                  "name": "generation_prompt_with_template_11a3b55c",
+                  "prefix": "generation_prompt_with_template"
+                },
+                {
                   "expression": "status <> 'queued' OR \"startedAt\" IS NULL",
                   "name": "generation_queued_not_started_e14ab5d5",
                   "prefix": "generation_queued_not_started"
@@ -1997,6 +2317,16 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
+                },
+                "promptTemplate": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "providerPrompt": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
                 },
                 "providerTaskId": {
                   "codecId": "pg/text@1",
@@ -2158,14 +2488,19 @@
                   "prefix": "Message_kind_check"
                 },
                 {
-                  "expression": "(kind IN ('generate', 'edit', 'remove') AND prompt IS NOT NULL) OR kind = 'background' OR (kind = 'fill169' AND prompt IS NULL)",
-                  "name": "message_prompt_by_kind_92519566",
+                  "expression": "(kind IN ('edit', 'remove') AND prompt IS NOT NULL) OR kind IN ('generate', 'background') OR (kind = 'fill169' AND prompt IS NULL)",
+                  "name": "message_prompt_by_kind_b199ee05",
                   "prefix": "message_prompt_by_kind"
                 },
                 {
                   "expression": "prompt IS NULL OR char_length(prompt) <= 500",
                   "name": "message_prompt_length_8562ffa6",
                   "prefix": "message_prompt_length"
+                },
+                {
+                  "expression": "prompt IS NULL OR char_length(btrim(prompt)) >= 1",
+                  "name": "message_prompt_not_blank_fcdd41ce",
+                  "prefix": "message_prompt_not_blank"
                 },
                 {
                   "expression": "\"variationCount\" BETWEEN 1 AND 4 AND (kind = 'generate' OR \"variationCount\" = 1)",
@@ -2336,6 +2671,204 @@
                 }
               ]
             },
+            "ProductRead": {
+              "checks": [
+                {
+                  "expression": "\"category\" IN ('beauty', 'fragrance', 'apparel', 'footwear', 'jewelry_accessories', 'bags', 'electronics', 'home', 'kitchen', 'food', 'beverage', 'health', 'sports_outdoors', 'toys_baby', 'pet', 'tools_auto', 'stationery_books', 'other')",
+                  "name": "ProductRead_category_check_3581b497",
+                  "prefix": "ProductRead_category_check"
+                },
+                {
+                  "expression": "array_position(\"colors\", NULL) IS NULL",
+                  "name": "ProductRead_colors_elem_not_null_7d4593f4",
+                  "prefix": "ProductRead_colors_elem_not_null"
+                },
+                {
+                  "expression": "array_position(\"materials\", NULL) IS NULL",
+                  "name": "ProductRead_materials_elem_not_null_9b94a87d",
+                  "prefix": "ProductRead_materials_elem_not_null"
+                },
+                {
+                  "expression": "\"status\" IN ('reading', 'ready', 'failed')",
+                  "name": "ProductRead_status_check_994c13ad",
+                  "prefix": "ProductRead_status_check"
+                },
+                {
+                  "expression": "\"errorCode\" IS NULL OR char_length(\"errorCode\") <= 40",
+                  "name": "product_read_error_code_length_4637b2f0",
+                  "prefix": "product_read_error_code_length"
+                },
+                {
+                  "expression": "status = 'failed' OR \"errorCode\" IS NULL",
+                  "name": "product_read_error_only_failed_3703aa6e",
+                  "prefix": "product_read_error_only_failed"
+                },
+                {
+                  "expression": "(\"finishedAt\" IS NOT NULL) = (status IN ('ready', 'failed'))",
+                  "name": "product_read_finished_when_final_62f11951",
+                  "prefix": "product_read_finished_when_final"
+                },
+                {
+                  "expression": "cardinality(colors) <= 4 AND cardinality(materials) <= 3",
+                  "name": "product_read_list_sizes_2dd3b62f",
+                  "prefix": "product_read_list_sizes"
+                },
+                {
+                  "expression": "product IS NULL OR char_length(product) BETWEEN 2 AND 60",
+                  "name": "product_read_product_length_580622c4",
+                  "prefix": "product_read_product_length"
+                },
+                {
+                  "expression": "status <> 'ready' OR (product IS NOT NULL AND category IS NOT NULL AND cardinality(colors) BETWEEN 1 AND 4)",
+                  "name": "product_read_ready_has_facts_e89797bb",
+                  "prefix": "product_read_ready_has_facts"
+                }
+              ],
+              "columns": {
+                "category": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "ProductCategory",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "colors": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
+                },
+                "createdAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "errorCode": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "finishedAt": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "materials": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "many": {
+                    "elementNullable": false
+                  },
+                  "nullable": false
+                },
+                "product": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
+                "publicId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "schemaVersion": {
+                  "codecId": "pg/int2@1",
+                  "dataType": "pg/int2",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "ProductReadStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "userId": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "ProductRead_userId_idx_a489d58a"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "userId"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "ProductRead"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "User"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "userId"
+                  ],
+                  "name": "ProductRead_userId_idx_a489d58a",
+                  "prefix": "ProductRead_userId_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    "createdAt"
+                  ],
+                  "name": "product_read_sweep_7ac371a9",
+                  "prefix": "product_read_sweep",
+                  "unique": false,
+                  "where": "status = 'reading'"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "publicId"
+                  ]
+                }
+              ]
+            },
             "Usage": {
               "checks": [
                 {
@@ -2495,6 +3028,37 @@
                 "remove",
                 "fill169"
               ]
+            },
+            "ProductCategory": {
+              "kind": "valueSet",
+              "values": [
+                "beauty",
+                "fragrance",
+                "apparel",
+                "footwear",
+                "jewelry_accessories",
+                "bags",
+                "electronics",
+                "home",
+                "kitchen",
+                "food",
+                "beverage",
+                "health",
+                "sports_outdoors",
+                "toys_baby",
+                "pet",
+                "tools_auto",
+                "stationery_books",
+                "other"
+              ]
+            },
+            "ProductReadStatus": {
+              "kind": "valueSet",
+              "values": [
+                "reading",
+                "ready",
+                "failed"
+              ]
             }
           }
         },
@@ -2502,10 +3066,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d61ee693f343d3e69ac22115694a0f76b8cf254e70ddb4a849b74fcf5d509757"
+    "storageHash": "f05488342e2127fa3a24781697c294e6e7ff99447861ac9c5f20c0ba3e741a2e"
   },
   "execution": {
-    "executionHash": "c3d05dda84d0e93692e5a1a7fabd42b1197cad30fa380c587fc8fc4a8b06d399",
+    "executionHash": "90cfc69921c157ccdc5f5e781fe816be3efe9c91d29397d7edb46ef87eef430e",
     "mutations": {
       "defaults": [
         {
@@ -2559,6 +3123,17 @@
           },
           "ref": {
             "entry": "Message",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "ProductRead",
             "field": "id",
             "namespace": "public"
           }
