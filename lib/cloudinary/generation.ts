@@ -142,7 +142,8 @@ export type FindResult =
   /** There, but in a format we don't store. */
   | { found: true; type: "upload" | "authenticated"; image: null };
 
-async function findAs(type: "upload" | "authenticated", publicId: string): Promise<FindResult> {
+/** Looks for one image by delivery type and public id, with its facts when we can store it. */
+export async function findAs(type: "upload" | "authenticated", publicId: string): Promise<FindResult> {
   const answer = await adminGet(`/resources/image/${type}/${publicId}`);
   if (answer.status === 404) return { found: false };
   if (answer.status !== 200) throw new CloudinaryUnavailableError(`Admin API answered ${answer.status} for ${type}/${publicId}.`);

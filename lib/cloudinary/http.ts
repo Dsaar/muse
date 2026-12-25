@@ -50,26 +50,57 @@ export async function adminGet(path: string): Promise<ApiAnswer> {
 }
 
 /**
- * One signed Upload API POST (upload, destroy). The params are signed here, so the
- * caller passes exactly the fields Cloudinary should see. Never retried.
+ * One signed Upload API POST (upload, destroy, rename). The params are signed here, so
+ * the caller passes exactly the fields Cloudinary should see. Never retried here.
+ * An upload from a remote URL (params.file) can take longer: pass its own timeout.
  */
-export async function uploadApiPost(path: string, params: Record<string, string>, file?: Blob, filename?: string): Promise<ApiAnswer> {
+export async function uploadApiPost(
+  path: string,
+  params: Record<string, string>,
+  file?: Blob | string,
+  filename?: string,
+  timeoutMs: number = UPLOAD_API_TIMEOUT_MS,
+): Promise<ApiAnswer> {
   const form = new FormData();
   for (const [name, value] of Object.entries(params)) form.append(name, value);
   form.append("api_key", cloudinaryConfig().apiKey);
   form.append("signature", signParams(params));
-  if (file) form.append("file", file, filename);
+  // The file is never signed (Cloudinary signs every field but file and api_key). A string is a remote URL.
+  if (typeof file === "string") form.append("file", file);
+  else if (file) form.append("file", file, filename);
 
   try {
     const response = await fetch(apiUrl(path), {
       method: "POST",
       body: form,
-      signal: AbortSignal.timeout(UPLOAD_API_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
       cache: "no-store",
     });
     return { status: response.status, body: await readJson(response) };
   } catch (error) {
     throw new CloudinaryUnavailableError(`Cloudinary Upload API POST ${path} failed.`, { cause: error });
+  }
+}
+
+/** A delivery request's answer: the status and Cloudinary's X-Cld-Error header. The body is never read. */
+export type DeliveryAnswer = { status: number; error: string | null };
+
+/**
+ * One GET of a delivery URL (res.cloudinary.com), with a timeout that really aborts.
+ * Not retried here: the caller asks again on its next tick. The body is cancelled, since
+ * only the status matters. Throws CloudinaryUnavailableError on a network error or timeout.
+ */
+export async function deliveryGet(url: string, timeoutMs: number): Promise<DeliveryAnswer> {
+  try {
+    const response = await fetch(url, {
+      headers: { accept: "image/webp,image/png,image/jpeg,*/*;q=0.5" },
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
+    await response.body?.cancel().catch(() => undefined);
+    return { status: response.status, error: response.headers.get("x-cld-error") };
+  } catch (error) {
+    throw new CloudinaryUnavailableError(`Cloudinary delivery GET failed.`, { cause: error });
   }
 }
 
