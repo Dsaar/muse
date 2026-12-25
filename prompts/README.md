@@ -10,3 +10,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 04 | [The database: first migration, dev data, studio reads from Postgres](04-database.md) | done |
 | 05 | [Product photo uploads (Cloudinary): signed direct upload, server check on Generate, signed URLs](05-uploads.md) | done |
 | 06 | [Real ads: Image Generation (GPT Image 2.5 Flare), 2 variations per prompt, live status and retry](06-generate.md) | done |
+| 07 | [Art direction: product read on upload (AI Vision), a versioned creative brief per variation, empty prompts](07-art-direction.md) | approved |

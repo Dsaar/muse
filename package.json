@@ -16,7 +16,9 @@
     "setup:cloudinary": "tsx scripts/setup-cloudinary.ts",
     "check:provider": "tsx scripts/check-provider.ts",
     "sweep": "tsx scripts/sweep.ts",
-    "check:jobs": "tsx scripts/check-jobs.ts"
+    "check:jobs": "tsx scripts/check-jobs.ts",
+    "check:vision": "tsx scripts/check-vision.ts",
+    "check:brief": "tsx scripts/check-brief.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.3",

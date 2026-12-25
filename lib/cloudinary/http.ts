@@ -106,6 +106,28 @@ export async function generateApi(method: "GET" | "POST", path: string, body?: u
   throw new CloudinaryUnavailableError(`Cloudinary Image Generation ${method} ${path} failed.`, { cause: lastProblem });
 }
 
+/**
+ * One Analyze API POST (https://api.cloudinary.com/v2/analysis/<cloud>/analyze/...), the
+ * home of AI Vision. JSON with Basic auth, sync. Never retried: each call spends add-on
+ * tokens, and a read is optional, so a lost answer just means no read (plan 07).
+ */
+export async function analysisApi(path: string, body: unknown, timeoutMs: number): Promise<ApiAnswer> {
+  const url = `https://api.cloudinary.com/v2/analysis/${cloudinaryConfig().cloudName}${path}`;
+  try {
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { authorization: basicAuth(), "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
+    if (response.status >= 500) throw new Error(`HTTP ${response.status}`);
+    return { status: response.status, body: await readJson(response) };
+  } catch (error) {
+    throw new CloudinaryUnavailableError(`Cloudinary Analyze POST ${path} failed.`, { cause: error });
+  }
+}
+
 /** One Admin API POST or PUT with a form body (scripts only: upload presets). Never retried. */
 export async function adminWrite(method: "POST" | "PUT", path: string, params: Record<string, string>): Promise<ApiAnswer> {
   try {
