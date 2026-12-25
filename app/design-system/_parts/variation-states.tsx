@@ -6,7 +6,7 @@ import type { Asset } from "@/lib/data/types";
 
 // placeholder: cropped from design board
 const image = { src: "/design-system/perfume.jpg", width: 125, height: 130, alt: "Placeholder: a perfume bottle" };
-const done: Asset = { id: "done", full: image, thumb: image, parentId: null, fill169: null };
+const done: Asset = { id: "done", full: image, thumb: image, parentId: null, version: 1, variation: 3, fill169: null };
 
 /** A variation in each state: Waiting, Generating, Done, Failed with Retry (and while it's sent), and Failed after a refund. */
 export function VariationStates() {

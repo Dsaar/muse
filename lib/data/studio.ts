@@ -14,6 +14,7 @@ import { io } from "next/cache";
 import { db } from "@/prisma/db";
 import { periodStart } from "@/lib/entitlements";
 import { planLimits } from "@/lib/plans";
+import { versionLabel } from "@/lib/studio/versions";
 import { assetImages } from "./images";
 import type { Asset, Chat, ChatSummary, Format, Generation, GenerationStatus, Message, MessageKind, MessageStatus, Usage } from "./types";
 
@@ -111,12 +112,46 @@ export async function getChat(userId: string, chatId: string): Promise<Chat | nu
     if (result) fillSourceToResult.set(message.sourceAssetId, result);
   }
 
+  // Versions (plan 08): the steps up through parentId to the Generate variation, which is V1.
+  const assetById = new Map(chat.assets.map((asset) => [asset.id, asset]));
+  const lineage = new Map<string, { version: number; variation: number }>();
+  function lineageOf(stored: StoredAsset): { version: number; variation: number } {
+    const known = lineage.get(stored.id);
+    if (known) return known;
+    const parent = stored.parentId ? assetById.get(stored.parentId) : undefined;
+    let result: { version: number; variation: number };
+    if (stored.kind === "upload" || !parent) result = { version: 0, variation: 0 };
+    else if (parent.kind === "upload") result = { version: 1, variation: (stored.generationId && madeBy.get(stored.generationId)?.slot) || 1 };
+    else {
+      const above = lineageOf(parent);
+      result = { version: above.version + 1, variation: above.variation };
+    }
+    lineage.set(stored.id, result);
+    return result;
+  }
+
   function toAsset(stored: StoredAsset): Asset {
     const source = stored.generationId ? madeBy.get(stored.generationId) : undefined;
     const alt = source ? resultAlt(source.kind, source.prompt, source.slot) : "Product photo";
     const { full, thumb } = assetImages(stored, alt);
     const fill = fillSourceToResult.get(stored.id);
-    return { id: stored.id, full, thumb, parentId: stored.parentId, fill169: fill ? assetImages(fill, `${alt}, 16:9`).full : null };
+    return {
+      id: stored.id,
+      full,
+      thumb,
+      parentId: stored.parentId,
+      ...lineageOf(stored),
+      fill169: fill ? assetImages(fill, `${alt}, 16:9`).full : null,
+    };
+  }
+
+  /** What an edit turn shows about the version it came from. */
+  function sourceOf(kind: MessageKind, sourceAssetId: string): Message["source"] {
+    if (kind === "generate") return null;
+    const stored = assetById.get(sourceAssetId);
+    if (!stored) return null;
+    const { version, variation } = lineageOf(stored);
+    return { thumb: assetImages(stored, `Variation ${variation}, version ${version}`).thumb, label: versionLabel(variation, version) };
   }
 
   function toGeneration(generation: StoredGeneration & { creditEntries: number }): Generation {
@@ -138,6 +173,7 @@ export async function getChat(userId: string, chatId: string): Promise<Chat | nu
       kind: message.kind,
       prompt: message.prompt,
       sourceAssetId: message.sourceAssetId,
+      source: sourceOf(message.kind, message.sourceAssetId),
       createdAt: message.createdAt,
       generations: newestPerSlot(message.generations).map(toGeneration),
     }));

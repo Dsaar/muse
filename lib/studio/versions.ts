@@ -35,3 +35,8 @@ export function versionLine(done: readonly Node[], selectedId: string | null): s
   }
   return line;
 }
+
+/** "Variation 1 · V2": which ad a version grew from, and how many steps from it. */
+export function versionLabel(variation: number, version: number): string {
+  return `Variation ${variation} · V${version}`;
+}

@@ -17,6 +17,10 @@ export type Asset = {
   thumb: ImageRef;
   /** The asset this one was edited from. Pixels never change; edits make new assets. */
   parentId: string | null;
+  /** 1 for a Generate variation, its parent's + 1 for an edit (plan 08). Derived, so two branches can both have a V3. */
+  version: number;
+  /** Which Generate variation this version grew from: the root's slot. 0 for the product photo. */
+  variation: number;
   /** The stored 16:9 generative fill, once someone has paid for it. */
   fill169: ImageRef | null;
 };
@@ -45,6 +49,8 @@ export type Message = {
   prompt: string | null;
   /** The image it acted on: the product photo for Generate, a result for every other kind. */
   sourceAssetId: string;
+  /** For Edit, Background and Remove: the version it came from, to show in the turn. Null for Generate. */
+  source: { thumb: ImageRef; label: string } | null;
   createdAt: Date;
   generations: Generation[];
 };
