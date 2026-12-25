@@ -325,14 +325,19 @@ With 500 characters from the user, the whole prompt stays under about 2,600 char
 - **The step 1 fallback wasn't needed.** Vision fetched the signed authenticated URL, so a read makes no Admin API call.
 - **`check:jobs` grew to 17 checks.** It adds a refused job's saved brief, one read per photo under a race, the 12 s wait, the facts in the brief, ownership of reads, the stale read sweep and the blank prompt check (23514).
 
-**Spent:** 3 AI Vision reads (1 probe and 2 end to end, about 90 tokens each of 100,000) and 4 images. That's within the approved 4 images and 3 reads.
+**Spent:** 3 AI Vision reads (1 probe and 2 end to end, about 90 tokens each of 100,000) and 4 images, within the approved 4 images and 3 reads. Then 2 more images, approved, to prove `brief-2`: 6 images in all.
 
 **`brief-2` (approved after the run):**
 - The layout lines now say the square cuts the top and bottom 10%, keep the top and bottom 15% as plain background, and start the headline below the top 15% line.
 - `check:brief` and `check:jobs` pass with it, and the longest brief is 2955 characters.
 - The proof run (2 images, an empty prompt in chat A, so no new upload or read) was **refused by Cloudinary with `MG_00602` "Generation limit exceeded"**. Both jobs failed as `provider_refused` in under 3 s, and nothing was generated or billed.
 - The quota was already used up, so the estimate of about 11 units left was wrong.
-- **Still open:** proving `brief-2` keeps the headline in the square. Once the quota is topped up, Retry on chat A's two failed tiles runs exactly that check with `brief-2` (2 images).
+- **Proven after the top-up (2 images):** Retry on chat A's two failed tiles made 2 retry jobs (`retryOfId` set) with `brief-2` and the facts line. Both succeeded in 26.1 s and 22.9 s.
+  - Slot 1 (Hero): "REAL SPIRIT". Slot 2 (Twist): "Liquid confidence."
+  - **Both headlines survive the centered square crop whole**, and the products sit inside it. With `brief-1` only 2 of 4 did.
+  - Each headline's top edge sits at about 13% of the height: inside the square, but a little above the 15% line the brief asks for. So the model now honors the crop band, if not the exact margin.
+  - Both results are `authenticated`, and `upload/…` answers 404.
+  - Two images is a small sample, so watch for clipping in real use.
 
 **One prompt that would have produced this:** "On upload, read the photo once with AI Vision General (a signed authenticated URL as `source.uri`, a JSON Schema in the prompt, zod on the answer) into a ProductRead table (one per photo, reading/ready/failed). Build every Generate prompt on the server from a versioned template: user words verbatim and leading, first quote as the exact headline, platform names as placement only, the facts if ready within 12 s, a territory and voice per slot, no prices, claims or brands, keep the product and label exact. Save the prompt and template on the Generation before the start. Allow empty prompts (stored null). Prove it with check:brief (pure text) and check:jobs (refused starts)."
 
