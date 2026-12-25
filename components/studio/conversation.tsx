@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, type Ref } from "react";
 import { cn } from "@/components/ui/cn";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { Panel } from "@/components/ui/panel";
@@ -9,7 +9,7 @@ import { Tag } from "@/components/ui/tag";
 import { assistantLine } from "@/lib/studio/assistant-line";
 import { GENERATE_VARIATIONS } from "@/lib/plans";
 import type { ImageRef, Message, MessageKind } from "@/lib/data/types";
-import { Composer } from "./composer";
+import { Composer, type EditMode } from "./composer";
 import { ConversationTopBar } from "./conversation-top-bar";
 import { MessageBubble, NoPromptNote } from "./message-bubble";
 import { useMessageStatus } from "./use-message-status";
@@ -37,20 +37,37 @@ type TurnProps = {
   retrying: ReadonlySet<string>;
 };
 
+/** What a turn's bubble says when the user typed nothing. Only Generate and Background allow that. */
+function noPromptText(kind: MessageKind) {
+  return kind === "background" ? "No prompt. Cloudinary picks the background." : undefined;
+}
+
+/** For an edit turn: the version it came from, so branches stay readable (plan 08). */
+function SourceChip({ source }: { source: NonNullable<Message["source"]> }) {
+  return (
+    <span className="mb-2 flex items-center gap-2">
+      <ImageTile src={source.thumb.src} alt={source.thumb.alt} sizes="32px" className="size-8 shrink-0" />
+      <span className="font-mono text-xs uppercase text-ink-muted">From {source.label}</span>
+    </span>
+  );
+}
+
 /** One prompt and the assistant's answer with its variations. Polls while any of them is in flight. */
 function Turn({ message, selectedId, onSelect, onRetry, retrying }: TurnProps) {
   const statuses = message.generations.map((g) => g.status);
   useMessageStatus(message.id, statuses);
+  const isEdit = message.kind !== "generate";
 
   return (
     <li className="flex flex-col gap-6 md:gap-8">
       <MessageBubble from="user" time={message.createdAt}>
+        {message.source ? <SourceChip source={message.source} /> : null}
         {message.kind !== "generate" ? (
           <Tag size="sm" className="mb-1 mr-2">
             {kindTags[message.kind]}
           </Tag>
         ) : null}
-        {message.prompt ?? <NoPromptNote />}
+        {message.prompt ?? <NoPromptNote text={noPromptText(message.kind)} />}
       </MessageBubble>
       <div className="flex flex-col gap-5">
         <MessageBubble from="assistant" time={replyTime(message)}>
@@ -64,11 +81,11 @@ function Turn({ message, selectedId, onSelect, onRetry, retrying }: TurnProps) {
           )}
         >
           {message.generations.map((generation, index) => (
-            <li key={generation.id}>
+            <li key={generation.id} className="flex flex-col gap-1.5">
               <VariationTile
                 status={generation.status}
                 asset={generation.asset}
-                label={`Variation ${index + 1}`}
+                label={isEdit ? (generation.asset ? `Version ${generation.asset.version}` : "New version") : `Variation ${index + 1}`}
                 selected={generation.asset !== null && generation.asset.id === selectedId}
                 onSelect={generation.asset ? () => onSelect(generation.asset!.id) : undefined}
                 sizes="(max-width: 768px) 30vw, 150px"
@@ -76,6 +93,9 @@ function Turn({ message, selectedId, onSelect, onRetry, retrying }: TurnProps) {
                 onRetry={generation.status === "failed" ? () => onRetry(generation.id) : undefined}
                 retrying={retrying.has(generation.id)}
               />
+              {isEdit && generation.asset ? (
+                <span className="text-center font-mono text-xs uppercase text-ink-muted">V{generation.asset.version}</span>
+              ) : null}
             </li>
           ))}
         </ul>
@@ -116,6 +136,12 @@ type ConversationProps = {
   onRetry: (generationId: string) => void;
   /** Failed variations whose Retry is on its way to the server. */
   retrying: ReadonlySet<string>;
+  /** Press Edit: put the composer in edit mode on the selected version. */
+  onStartEdit: () => void;
+  /** Set while the composer is in edit mode (plan 08). */
+  edit: EditMode | null;
+  /** The composer, so phones can scroll to it when Edit is pressed in the preview. */
+  composerRef?: Ref<HTMLDivElement>;
 };
 
 /** The middle column: top bar, the messages (scrolling inside the panel from 768 px), and the composer. */
@@ -131,6 +157,9 @@ export function Conversation({
   problem,
   onRetry,
   retrying,
+  onStartEdit,
+  edit,
+  composerRef,
 }: ConversationProps) {
   const scrollRef = useRef<HTMLOListElement>(null);
 
@@ -164,6 +193,9 @@ export function Conversation({
           onGenerate={onGenerate}
           generateBlocker={generateBlocker}
           pending={sending}
+          onStartEdit={onStartEdit}
+          edit={edit}
+          promptRef={composerRef}
         />
       </CornerFrame>
     </Panel>

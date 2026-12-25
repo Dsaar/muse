@@ -13,6 +13,7 @@ import { actionCost } from "@/lib/plans";
 import { formats, type Asset, type Format, type Generation } from "@/lib/data/types";
 import { notConnected } from "./composer";
 import { VariationTile } from "./variation-tile";
+import { VersionStrip } from "./version-strip";
 
 const ratio: Record<Format, number> = { "1:1": 1, "4:5": 4 / 5, "16:9": 16 / 9 };
 const tileAspect: Record<Format, ImageTileAspect> = { "1:1": "square", "4:5": "4/5", "16:9": "16/9" };
@@ -52,6 +53,10 @@ type PreviewPanelProps = {
   retryingPending?: boolean;
   /** The selected variation and its done siblings from the same prompt. */
   siblings: Asset[];
+  /** The selected version's line, from V1 (plan 08). Shown instead of the siblings when it has more than one version. */
+  versions: Asset[];
+  /** Press Edit: put the composer in edit mode on the selected version. */
+  onEdit?: () => void;
   onSelect?: (assetId: string) => void;
   format: Format;
   onFormatChange?: (format: Format) => void;
@@ -63,13 +68,15 @@ type PreviewPanelProps = {
   className?: string;
 };
 
-/** The right column: the chosen variation at the chosen format, its siblings, and Edit, Resize and Download. */
+/** The right column: the chosen version at the chosen format, its versions or siblings, and Edit, Resize and Download. */
 export function PreviewPanel({
   asset,
   pending,
   onRetryPending,
   retryingPending = false,
   siblings,
+  versions,
+  onEdit,
   onSelect,
   format,
   onFormatChange,
@@ -116,7 +123,9 @@ export function PreviewPanel({
           </div>
         </div>
 
-        {siblings.length > 1 ? (
+        {versions.length > 1 ? (
+          <VersionStrip versions={versions} selectedId={asset?.id ?? null} onSelect={onSelect} />
+        ) : siblings.length > 1 ? (
           <ul aria-label="Variations from this prompt" className="mx-auto grid w-full max-w-97 grid-cols-3 gap-3 md:gap-4">
             {siblings.map((sibling, index) => (
               <li key={sibling.id}>
@@ -145,7 +154,7 @@ export function PreviewPanel({
         ) : null}
 
         <div className="flex flex-wrap gap-3 md:flex-nowrap md:gap-4">
-          <Button size="snug" icon={Pencil} disabled title={notConnected} className="grow">
+          <Button size="snug" icon={Pencil} onClick={onEdit} disabled={!asset || !onEdit} className="grow">
             Edit
           </Button>
           <Button size="snug" icon={Crop} onClick={onResize} disabled={!asset} aria-expanded={resizing} className="grow">

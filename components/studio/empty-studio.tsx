@@ -156,7 +156,7 @@ export function EmptyStudio({ usage }: { usage: Usage }) {
           />
         </CornerFrame>
       </Panel>
-      <PreviewPanel asset={null} pending={null} siblings={[]} format="4:5" resizing={false} className="max-md:hidden" />
+      <PreviewPanel asset={null} pending={null} siblings={[]} versions={[]} format="4:5" resizing={false} className="max-md:hidden" />
     </>
   );
 }

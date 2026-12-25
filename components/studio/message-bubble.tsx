@@ -9,9 +9,9 @@ type MessageBubbleProps = {
   children: React.ReactNode;
 };
 
-/** What a Generate message with no prompt shows in its bubble (plan 07). */
-export function NoPromptNote() {
-  return <span className="text-ink-muted">No prompt. Art directed from your photo.</span>;
+/** What a message with no prompt shows in its bubble: Generate (plan 07), or Background (plan 08). */
+export function NoPromptNote({ text = "No prompt. Art directed from your photo." }: { text?: string }) {
+  return <span className="text-ink-muted">{text}</span>;
 }
 
 /** One line of the conversation: an avatar and a bordered bubble with the time at the bottom right. */

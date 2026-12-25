@@ -12,11 +12,13 @@ type ChoiceChipsProps = {
   value?: string;
   defaultValue?: string;
   onValueChange?: (value: string) => void;
+  /** Chips as wide as their words, for longer labels like "Background". Default: one fixed width, like the ratios. */
+  fit?: boolean;
   className?: string;
 };
 
 /** A single choice shown as chips, like the 1:1, 4:5 and 16:9 ratios. A radio group. */
-export function ChoiceChips({ options, label, value, defaultValue, onValueChange, className }: ChoiceChipsProps) {
+export function ChoiceChips({ options, label, value, defaultValue, onValueChange, fit = false, className }: ChoiceChipsProps) {
   const [inner, setInner] = useState(defaultValue ?? options[0]?.value);
   const selected = value ?? inner;
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -58,7 +60,8 @@ export function ChoiceChips({ options, label, value, defaultValue, onValueChange
             onClick={() => choose(option.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
             className={cn(
-              "focus-ring h-7.5 w-18.5 cursor-pointer rounded-full font-display text-label-sm font-medium text-ink transition",
+              "focus-ring h-7.5 cursor-pointer rounded-full font-display text-label-sm font-medium text-ink transition",
+              fit ? "px-4" : "w-18.5",
               "disabled:pointer-events-none disabled:opacity-50",
               isSelected ? "bg-mint" : "border border-line-faint hover:border-line-soft hover:bg-paper",
             )}
