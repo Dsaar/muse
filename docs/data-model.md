@@ -1,6 +1,6 @@
 # AdMuse data model
 
-Status: built (design session and plan 04, 23 Dec 2026). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
+Status: built (design session and plan 04, 23 Dec 2026; `ProductRead` and the saved prompt added by plan 07's migration `20261225T0551_art_direction`). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
 
 Change this model only with the user, and with a migration (AGENTS.md).
 
@@ -15,6 +15,7 @@ Change this model only with the user, and with a migration (AGENTS.md).
 | Every image: the product photo and every AI result | `Asset` |
 | Generations used and credits granted, per user per period (the fast counter) | `Usage` |
 | Every credit movement: charge, refund, grant, adjustment (the ledger, append only) | `CreditEntry` |
+| What AI Vision saw in each uploaded photo (plan 07) | `ProductRead` |
 
 **Never stored, always derived:** email, name and plan (Clerk owns them), crops, formats, signed URLs and download links, alt text, the assistant's status lines, version numbers, and the link to an image's 16:9 fill.
 
@@ -133,7 +134,7 @@ One row per prompt or pill press. Every paid action is a message (Generate, Edit
 
 - `id` uuid. `userId`, `chatId`, with a composite foreign key (`chatId`, `userId`) → Chat.
 - `kind` enum: `generate`, `edit`, `background`, `remove`, `fill169`.
-- `prompt` text, at most 500 characters. A check per kind: `generate`, `edit` and `remove` need a prompt, `background` may have one, and `fill169` has none.
+- `prompt` text, at most 500 characters. A check per kind: `edit` and `remove` need a prompt, `generate` and `background` may have one, and `fill169` has none. **Changed in plan 07:** a `generate` prompt may be null (the user typed nothing, and the ad is art directed from the photo), and no prompt may be blank (`message_prompt_not_blank`).
 - `sourceAssetId` → Asset in the same chat, required. Generate acts on the upload, and every other kind acts on a result.
 - `variationCount` smallint, 1 to 4, and exactly 1 unless the kind is `generate`.
 - `idempotencyKey` text, unique (`userId`, `idempotencyKey`): one key per press, made by the composer. `createdAt`.
@@ -151,6 +152,7 @@ One row per prompt or pill press. Every paid action is a message (Generate, Edit
 - `idempotencyKey` text, unique: `<message key>:<slot>`, or the client's own key for a retry.
 - `providerTaskId` text, nullable: Cloudinary's async task.
 - `errorCode` text, from a fixed list (`timeout`, `provider_refused`, `no_result`, `temporary_image`, …), and `errorMessage` text, at most 500 characters. The raw provider response goes to logs, not the table.
+- `providerPrompt` text (at most 4000 characters) and `promptTemplate` text, both null or both set (plan 07). The exact prompt sent to the provider and the template version that built it (`brief-1`). They're written by compare and set while the job is `running`, before the start, so they're never set on a queued job. Jobs from before plan 07 have neither.
 - `createdAt`, `startedAt`, `finishedAt`. There is no refund column, because a refund is a `CreditEntry`.
 - Checks: `startedAt` is null while queued. `finishedAt` is set exactly when the job has succeeded or failed. The error fields are set only when failed.
 - Indexes: (`messageId`, `userId`) for polling, which Prisma creates for the composite foreign key (so there's no separate `messageId` index), and partial (`status`, `startedAt`) where queued or running, for the sweeper.
@@ -181,6 +183,17 @@ Every image: the uploaded product photo and every AI result.
 - Checks: a `charge` has `delta` more than 0. A `refund` has `delta` less than 0. A `grant` has `delta` more than 0. An `adjustment` has a non-zero `delta`. **Changed in plan 04:** charges and refunds no longer require a `generationId` in the database, because purging a chat sets it to null and the purge failed with 23514. The code that writes them always sets it.
 - Unique partial (`generationId`, `reason`) where `generationId` is not null: at most one charge and one refund per job, so a second refund fails with 23505.
 - Index (`userId`, `periodStart`), for the audit and a future credit history page.
+
+### ProductRead (plan 07)
+
+What AI Vision saw in one uploaded photo, read once right after upload, before any chat exists.
+
+- `id` uuid. `userId` → User (cascade). `publicId` text, unique: the photo's Cloudinary public id (`uploads/<userId>/<uploadId>`), so there's one read per photo. Jobs find it through the chat photo's `Asset.publicId`. There's no foreign key to Asset, because the read is made before the Asset.
+- `status`: `reading`, then `ready` or `failed`, each by compare and set. A read still `reading` after 2 minutes counts as failed, and `npm run sweep` marks it so (partial index on `status`, `createdAt` where `reading`).
+- `product` text (2 to 60), `category` (enum `ProductCategory`, 18 values), `colors` text[] (1 to 4 when ready), `materials` text[] (0 to 3). They're checked by zod before they're stored and again when they're read back, and lower case, plain characters only. A check requires them when the read is `ready`.
+- `schemaVersion` int2 (the read prompt's version), `errorCode` (`vision_refused`, `vision_unavailable`, `invalid_read`, only when failed), `createdAt`, and `finishedAt` (set exactly when ready or failed).
+- No brand or label text is ever stored (decided in plan 07).
+- An upload that never becomes a chat keeps its read. A future chat purge should delete the read with the photo. Account deletion cascades through `userId`.
 
 ## Rules that span tables
 

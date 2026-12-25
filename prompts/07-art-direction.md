@@ -233,7 +233,7 @@ With 500 characters from the user, the whole prompt stays under about 2,600 char
   - The design system page shows that bubble.
 
   (check: screenshots at 1440 px and 390 px, no overflow at 1024 px)
-- [ ] 7. End to end, real (4 images and 2 reads), with a `+clerk_test` user:
+- [x] 7. End to end, real (4 images and 2 reads), with a `+clerk_test` user:
   - Chat A: upload, then Generate at once with an empty prompt.
   - Chat B: upload, wait about 5 s, then send `Instagram "Built for rain"`.
   - Inspect the rows, the saved prompts and the images.
@@ -299,8 +299,38 @@ With 500 characters from the user, the whole prompt stays under about 2,600 char
 
 ## Result
 
-Filled at close-out.
+**Shipped (25 Dec 2026):**
+- A photo is read once by AI Vision as soon as it lands. The facts are checked by zod and stored in `ProductRead`.
+- Every Generate job builds a `brief-1` brief on the server and saves it with its template version before the start.
+- The brief carries:
+  - the user's words verbatim and leading
+  - quotes as the exact headline
+  - platforms as placement only
+  - the facts, when the read is ready
+  - a territory and voice per slot
+- An empty prompt works and is stored as null. A missing or slow read never fails a job.
+
+**End to end (real):**
+- **Chat A** (empty prompt, Generate 4.8 s after upload):
+  - The read was `ready` at 6.4 s ("teal glass liquor bottle illustration", beverage, teal, yellow and black, glass). Generate came first, so the title is "Untitled ad".
+  - Both jobs waited for the read and their briefs carry the facts line.
+  - Both succeeded in 29.6 s and 28.8 s.
+  - Headlines: slot 1 (Hero) "REAL GLASS." and slot 2 (Twist) "Good in glass.". Both were written by the model, with no prices, claims or brands, and the label kept.
+- **Chat B** (`Instagram "Built for rain"`, sent 8.6 s after upload): both ads read "Built for rain" letter for letter. There's no Instagram logo or interface, the label is kept, and each slot is in its own territory (studio set, rain).
+- All 4 results are `authenticated` 816×1024 png, and `upload/…` answers 404.
+- **The safe area is only partly kept.** In the centered square crop, ads 2 and 4 keep their headline whole. Ad 1 loses most of "Good" and ad 3's "Built for rain" is clipped at the top. Every product sits well inside. The model treats "the middle 80% of the height" as a loose hint and sets the headline at, or just above, the top of the band. That acceptance criterion is open (see below).
+
+**Different from the plan:**
+- **The dev database client follows the contract.** The running `next dev` kept its pre-migration client on `globalThis`, which had no `ProductRead`, so `readProduct` and `createChat` crashed with "reading 'where' of undefined". `prisma/db.ts` now keeps the client together with the contract's storage hash and makes a new one when the hash changes, so a migration no longer needs a dev server restart. The two failed attempts spent nothing (no read or job started) and left 2 orphan photos in the test account's upload folder.
+- **The step 1 fallback wasn't needed.** Vision fetched the signed authenticated URL, so a read makes no Admin API call.
+- **`check:jobs` grew to 17 checks.** It adds a refused job's saved brief, one read per photo under a race, the 12 s wait, the facts in the brief, ownership of reads, the stale read sweep and the blank prompt check (23514).
+
+**Spent:** 3 AI Vision reads (1 probe and 2 end to end, about 90 tokens each of 100,000) and 4 images (20 Image Generation units, about 11 left). That's within the approved 4 images and 3 reads.
+
+**Still open:** the headline safe area (above). A stronger template (`brief-2`) would name the top and bottom bands in concrete terms. Proving it needs 2 more images, which wasn't approved.
+
+**One prompt that would have produced this:** "On upload, read the photo once with AI Vision General (a signed authenticated URL as `source.uri`, a JSON Schema in the prompt, zod on the answer) into a ProductRead table (one per photo, reading/ready/failed). Build every Generate prompt on the server from a versioned template: user words verbatim and leading, first quote as the exact headline, platform names as placement only, the facts if ready within 12 s, a territory and voice per slot, no prices, claims or brands, keep the product and label exact. Save the prompt and template on the Generation before the start. Allow empty prompts (stored null). Prove it with check:brief (pure text) and check:jobs (refused starts)."
 
 ## What we learned
 
-Filled at close-out.
+Making the creative step a deterministic, versioned template with every input validated (the user's words, an optional schema-checked read, the slot) turns "art direction" into something you can test for free and audit per image: each stored prompt shows exactly what the model was told, and a missing read only makes the ad less specific, never makes it fail. The image model followed content instructions closely (the exact headline, no platform logo, the label kept) but treated spatial instructions as loose hints. Layout guarantees probably need either very concrete wording or a step the code controls, and the only way to know is to look at real crops.
