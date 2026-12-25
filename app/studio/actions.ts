@@ -14,10 +14,10 @@ import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
 import { findUpload, signUpload, uploadPublicId, type UploadTicket } from "@/lib/cloudinary/uploads";
 import { chatTitle, createChatWithUpload } from "@/lib/data/chats";
 import { readyFacts, startRead } from "@/lib/data/product-reads";
-import { queuePrompt, queueRetry } from "@/lib/jobs/queue";
+import { queueEdit, queuePrompt, queueRetry } from "@/lib/jobs/queue";
 import { runRead } from "@/lib/jobs/read";
 import { runJob, runJobs } from "@/lib/jobs/run";
-import { PROMPT_MAX_LENGTH } from "@/lib/studio/rules";
+import { editKinds, editRules, hasWords, PROMPT_MAX_LENGTH } from "@/lib/studio/rules";
 
 /**
  * Signed fields for posting one product photo straight to Cloudinary, into the caller's
@@ -131,6 +131,52 @@ export async function sendPrompt(input: unknown): Promise<ChatActionResult> {
   const result = await queuePrompt(userId, parsed.data);
   if (result.kind === "not_found") return { ok: false, error: "This chat isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for these variations to finish." };
+  if (result.kind === "queued") after(() => runJobs(userId, result.generationIds));
+
+  refresh();
+  return { ok: true };
+}
+
+const sendEditInput = z
+  .object({
+    chatId: z.uuid(),
+    kind: z.enum(editKinds),
+    sourceAssetId: z.uuid(),
+    prompt: z
+      .string()
+      .nullable()
+      .transform((prompt) => prompt?.trim() || null),
+    idempotencyKey: idempotencyKeySchema,
+  })
+  .superRefine(({ kind, prompt }, ctx) => {
+    const rule = editRules[kind];
+    if (rule.required && !prompt) {
+      ctx.addIssue({ code: "custom", message: kind === "remove" ? "Say what to remove." : "Describe the change you want." });
+    } else if (prompt && prompt.length > rule.maxLength) {
+      ctx.addIssue({ code: "custom", message: `Keep it under ${rule.maxLength} characters.` });
+    } else if (prompt && kind !== "edit" && !hasWords(prompt)) {
+      // Background and Remove put the words in a URL transformation, so they need a letter or digit.
+      ctx.addIssue({ code: "custom", message: "Describe it in words." });
+    }
+  });
+
+/**
+ * Edit, Background or Remove on one version of an ad (plan 08): one new image from it,
+ * saved as a new version whose parent is that version. The version must be one of the
+ * user's results in this chat. One job at a time per chat; a repeat of the same press
+ * returns without a new job.
+ */
+export async function sendEdit(input: unknown): Promise<ChatActionResult> {
+  const userId = await requireUserId();
+  const parsed = sendEditInput.safeParse(input);
+  if (!parsed.success) {
+    const custom = parsed.error.issues.find((issue) => issue.code === "custom");
+    return { ok: false, error: custom?.message ?? "Couldn't apply that edit." };
+  }
+
+  const result = await queueEdit(userId, parsed.data);
+  if (result.kind === "not_found") return { ok: false, error: "That version isn't available anymore." };
+  if (result.kind === "busy") return { ok: false, error: "Wait for the current images to finish." };
   if (result.kind === "queued") after(() => runJobs(userId, result.generationIds));
 
   refresh();

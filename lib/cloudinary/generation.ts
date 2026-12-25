@@ -80,7 +80,8 @@ export async function startGeneration(request: GenerationRequest): Promise<Start
 
 export type CheckResult =
   | { kind: "pending" }
-  | { kind: "failed"; message: string }
+  /** refused: Cloudinary turned the request down (an effect's X-Cld-Error), rather than a task that ran and failed. */
+  | { kind: "failed"; message: string; refused?: boolean }
   /** The key can't upload, so the image wasn't kept: a failure. */
   | { kind: "temporary" }
   | { kind: "done" };

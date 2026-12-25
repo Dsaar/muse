@@ -19,7 +19,8 @@
     "check:jobs": "tsx scripts/check-jobs.ts",
     "check:vision": "tsx scripts/check-vision.ts",
     "check:brief": "tsx scripts/check-brief.ts",
-    "check:effects": "tsx scripts/check-effects.ts"
+    "check:effects": "tsx scripts/check-effects.ts",
+    "check:edits": "tsx scripts/check-edits.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.3",

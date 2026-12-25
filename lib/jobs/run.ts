@@ -1,10 +1,17 @@
 /**
  * Running one job, from queued to succeeded or failed. Each step is its own database
- * statement or transaction, and no transaction spans a Cloudinary call (invariant 5):
+ * statement or transaction, and no transaction spans a Cloudinary call (invariant 5).
+ * Two engines (lib/actions/plan.ts) share the claim, the saved prompt and the finish:
  *
- *   claim (queued → running)  →  wait briefly for the product read  →  save the brief
- *   →  start [network, at most once]  →  save the task id
- *   →  check every 2 s [network]  →  make private [network]  →  complete (running → succeeded + Asset)
+ *   generation (Generate, Edit):
+ *     claim (queued → running)  →  wait briefly for the product read (Generate only)  →  save the prompt
+ *     →  start [network, at most once]  →  save the task id
+ *     →  check every 2 s [network]  →  make private [network]  →  complete (running → succeeded + Asset)
+ *
+ *   effect (Background, Remove, plan 08):
+ *     claim  →  save the transformation
+ *     →  GET the signed derived URL every 2 s until 200 [network, safe to repeat: the same URL never counts twice]
+ *     →  save it as generations/<id> [network]  →  complete
  *
  * Every transition is a compare and set on the expected status (invariant 4): 0 rows
  * means another runner got there first, and this one stops. A start that can't be read
@@ -13,9 +20,10 @@
  *
  * Runs in after() and in scripts, so it never calls io(): there's no prerender here.
  */
-import { buildBrief } from "@/lib/actions/brief";
 import { generateRequest } from "@/lib/actions/generate";
-import { checkGeneration, findResult, makePrivate, startGeneration, type CheckResult } from "@/lib/cloudinary/generation";
+import { engineFor, needsProductRead, planJob, type Engine } from "@/lib/actions/plan";
+import { checkEffect, saveEffect } from "@/lib/cloudinary/effects";
+import { checkGeneration, findResult, makePrivate, startGeneration, type CheckResult, type FindResult } from "@/lib/cloudinary/generation";
 import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
 import { isUniqueViolation } from "@/lib/data/errors";
 import { awaitRead } from "@/lib/data/product-reads";
@@ -25,6 +33,10 @@ import { touchChatOf } from "./queue";
 /** How often a running job asks Cloudinary, and how long it waits in all. Generation takes 20 to 40 s. */
 const POLL_MS = 2000;
 export const JOB_DEADLINE_MS = 3 * 60_000;
+/** A generative effect that isn't ready in 90 s fails (AGENTS.md: silent failures). */
+export const EFFECT_DEADLINE_MS = 90_000;
+
+const deadlines: Record<Engine, number> = { generation: JOB_DEADLINE_MS, effect: EFFECT_DEADLINE_MS };
 
 /** The short codes a failed job can carry. The raw provider answer goes to the log. */
 export type ErrorCode = "provider_refused" | "start_unknown" | "timeout" | "no_result" | "temporary_image" | "bad_result";
@@ -52,13 +64,17 @@ export async function failJob(userId: string, generationId: string, code: ErrorC
   });
 }
 
+/** How a ready result becomes a private image at generations/<id>, with its facts. Safe to repeat. */
+export type SaveResult = () => Promise<FindResult>;
+
 /**
- * The image is ready: make it private, read its facts, then running → succeeded and the
- * Asset row in one transaction. Safe to repeat: the rename is, and a second completion
- * finds 0 rows to change (or the Asset already there) and writes nothing.
+ * The image is ready: save it privately (rename, or copy the derived image), read its
+ * facts, then running → succeeded and the Asset row in one transaction. Safe to repeat:
+ * saving is, and a second completion finds 0 rows to change (or the Asset already there)
+ * and writes nothing. The Asset's parent is the image the message acted on.
  */
-export async function finishJob(userId: string, generationId: string): Promise<void> {
-  const result = await makePrivate(generationId);
+export async function finishJob(userId: string, generationId: string, save: SaveResult = () => makePrivate(generationId)): Promise<void> {
+  const result = await save();
   if (!result.found) {
     await failJob(userId, generationId, "no_result", "The task finished but no image was saved.");
     return;
@@ -109,20 +125,37 @@ async function lookForResult(generationId: string): Promise<CheckResult> {
   return found.found ? { kind: "done" } : { kind: "pending" };
 }
 
-async function settle(userId: string, generationId: string, outcome: CheckResult): Promise<boolean> {
+async function settle(userId: string, generationId: string, outcome: CheckResult, save: SaveResult): Promise<boolean> {
   switch (outcome.kind) {
     case "pending":
       return false;
     case "failed":
-      await failJob(userId, generationId, "no_result", outcome.message);
+      await failJob(userId, generationId, outcome.refused ? "provider_refused" : "no_result", outcome.message);
       return true;
     case "temporary":
       await failJob(userId, generationId, "temporary_image", "The image wasn't saved: the API key may lack upload permission.");
       return true;
     case "done":
-      await finishJob(userId, generationId);
+      await finishJob(userId, generationId, save);
       return true;
   }
+}
+
+/** What a running job acts on and how it is checked and saved, from its rows. Null when a row is missing. */
+async function loadJob(userId: string, generationId: string) {
+  const job = await db.orm.public.Generation.where({ id: generationId, userId }).first();
+  const message = job ? await db.orm.public.Message.where({ id: job.messageId, userId }).first() : null;
+  const source = message ? await db.orm.public.Asset.where({ id: message.sourceAssetId, userId }).first() : null;
+  if (!job || !message || !source) return null;
+  return { job, message, source, engine: engineFor(message.kind) };
+}
+
+type Source = { publicId: string; version: number; format: string };
+
+/** The save step for an engine: rename a generated image, or copy a derived image. */
+function saverFor(engine: Engine, generationId: string, source: Source, transformation: string | null): SaveResult {
+  if (engine === "effect" && transformation) return () => saveEffect(generationId, source, transformation);
+  return () => makePrivate(generationId);
 }
 
 /**
@@ -131,23 +164,42 @@ async function settle(userId: string, generationId: string, outcome: CheckResult
  * answer, so the next recovery tries again.
  */
 export async function resolveOverdue(userId: string, generationId: string): Promise<void> {
-  const job = await db.orm.public.Generation.where({ id: generationId, userId, status: "running" }).first();
-  if (!job) return;
+  const running = await db.orm.public.Generation.where({ id: generationId, userId, status: "running" }).first();
+  if (!running) return;
+  const loaded = await loadJob(userId, generationId);
+  const engine = loaded?.engine ?? "generation";
+  const transformation = engine === "effect" ? running.providerPrompt : null;
+  const save = loaded ? saverFor(engine, generationId, loaded.source, transformation) : () => makePrivate(generationId);
+
   try {
-    if (job.providerTaskId) {
-      const outcome = await checkGeneration(job.providerTaskId);
-      if (outcome.kind !== "pending" && (await settle(userId, generationId, outcome))) return;
+    if (engine === "generation" && running.providerTaskId) {
+      const outcome = await checkGeneration(running.providerTaskId);
+      if (outcome.kind !== "pending" && (await settle(userId, generationId, outcome, save))) return;
     }
-    if (await settle(userId, generationId, await lookForResult(generationId))) return;
+    if (engine === "effect" && loaded && transformation) {
+      const outcome = await checkEffect(loaded.source, transformation);
+      if (outcome.kind !== "pending" && (await settle(userId, generationId, outcome, save))) return;
+    }
+    if (await settle(userId, generationId, await lookForResult(generationId), save)) return;
   } catch (error) {
     log(generationId, "couldn't resolve an overdue job; leaving it for the next try", error);
+    return;
+  }
+
+  if (engine === "effect") {
+    await failJob(
+      userId,
+      generationId,
+      transformation ? "timeout" : "start_unknown",
+      transformation ? "No image within 90 seconds." : "The job stopped before it asked for anything.",
+    );
     return;
   }
   await failJob(
     userId,
     generationId,
-    job.providerTaskId ? "timeout" : "start_unknown",
-    job.providerTaskId ? "No image within 3 minutes." : "The start's answer was lost and no image appeared.",
+    running.providerTaskId ? "timeout" : "start_unknown",
+    running.providerTaskId ? "No image within 3 minutes." : "The start's answer was lost and no image appeared.",
   );
 }
 
@@ -162,46 +214,56 @@ export async function runJob(userId: string, generationId: string): Promise<"ran
     startedAt,
   });
   if (claimed === 0) return "skipped";
-  const deadline = startedAt.getTime() + JOB_DEADLINE_MS;
 
-  let taskId: string | null = null;
+  let engine: Engine = "generation";
+  let deadline = startedAt.getTime() + JOB_DEADLINE_MS;
+  let check: () => Promise<CheckResult> = () => lookForResult(generationId);
+  let save: SaveResult = () => makePrivate(generationId);
   let sent = false;
   try {
-    const job = await db.orm.public.Generation.where({ id: generationId, userId }).first();
-    const message = job ? await db.orm.public.Message.where({ id: job.messageId, userId }).first() : null;
-    const source = message ? await db.orm.public.Asset.where({ id: message.sourceAssetId, userId }).first() : null;
-    if (!job || !message || !source) {
-      await failJob(userId, generationId, "provider_refused", "The job's message or product photo is missing.");
+    const loaded = await loadJob(userId, generationId);
+    if (!loaded) {
+      await failJob(userId, generationId, "provider_refused", "The job's message or image is missing.");
       return "ran";
     }
-    // The dev seed's photos are local files that Cloudinary has never seen: don't even ask.
+    const { job, message, source } = loaded;
+    engine = loaded.engine;
+    deadline = startedAt.getTime() + deadlines[engine];
+    // The dev seed's images are local files that Cloudinary has never seen: don't even ask.
     if (source.publicId.startsWith("dev-samples/")) {
-      await failJob(userId, generationId, "provider_refused", "Dev sample photos can't be generated from.");
+      await failJob(userId, generationId, "provider_refused", "Dev sample images can't be generated from.");
       return "ran";
     }
 
-    // The brief (plan 07): the read's facts if it's ready within a few seconds, else none.
-    const facts = await awaitRead(userId, source.publicId);
-    const brief = buildBrief({ userPrompt: message.prompt, facts, slot: job.slot });
+    // The brief (plan 07) uses the read's facts if it's ready within a few seconds. Only Generate reads.
+    const facts = needsProductRead(message.kind) ? await awaitRead(userId, source.publicId) : null;
+    const planned = planJob({ kind: message.kind, userPrompt: message.prompt, slot: job.slot, facts, generationId });
     // Saved before the start, so the stored text is exactly what Cloudinary receives.
     const saved = await db.orm.public.Generation.where({ id: generationId, userId, status: "running" }).updateAndCount({
-      providerPrompt: brief.prompt,
-      promptTemplate: brief.template,
+      providerPrompt: planned.text,
+      promptTemplate: planned.template,
     });
     if (saved === 0) return "ran"; // Recovery already resolved it: don't start.
 
-    sent = true;
-    const start = await startGeneration(generateRequest({ generationId, sourceAssetId: source.cloudinaryAssetId, prompt: brief.prompt }));
-    if (start.kind === "refused") {
-      log(generationId, `start refused: ${start.message}`);
-      await failJob(userId, generationId, "provider_refused", start.message);
-      return "ran";
+    if (planned.engine === "effect") {
+      // No separate start: the first GET of the derived URL is the request, and repeating it is safe.
+      check = () => checkEffect(source, planned.text);
+      save = saverFor("effect", generationId, source, planned.text);
+    } else {
+      sent = true;
+      const start = await startGeneration(generateRequest({ generationId, sourceAssetId: source.cloudinaryAssetId, prompt: planned.text }));
+      if (start.kind === "refused") {
+        log(generationId, `start refused: ${start.message}`);
+        await failJob(userId, generationId, "provider_refused", start.message);
+        return "ran";
+      }
+      const taskId = start.taskId;
+      check = () => checkGeneration(taskId);
+      await db.orm.public.Generation.where({ id: generationId, userId, status: "running" }).updateAndCount({ providerTaskId: taskId });
     }
-    taskId = start.taskId;
-    await db.orm.public.Generation.where({ id: generationId, userId, status: "running" }).updateAndCount({ providerTaskId: taskId });
   } catch (error) {
     if (!sent) {
-      log(generationId, "failed before the start was sent", error);
+      log(generationId, "failed before anything was sent", error);
       await failJob(userId, generationId, "provider_refused", "The job couldn't be started.");
       return "ran";
     }
@@ -213,8 +275,7 @@ export async function runJob(userId: string, generationId: string): Promise<"ran
   while (Date.now() + POLL_MS < deadline) {
     await sleep(POLL_MS);
     try {
-      const outcome = taskId ? await checkGeneration(taskId) : await lookForResult(generationId);
-      if (await settle(userId, generationId, outcome)) return "ran";
+      if (await settle(userId, generationId, await check(), save)) return "ran";
     } catch (error) {
       log(generationId, "check failed; trying again", error); // A blip: the next tick tries again.
     }

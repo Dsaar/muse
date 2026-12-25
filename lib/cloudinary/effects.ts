@@ -40,7 +40,7 @@ export async function checkEffect(source: DeliverableImage, transformation: stri
   }
   if (answer.status === 200) return { kind: "done" };
   if (answer.status === 423 || answer.status === 420 || answer.status >= 500) return { kind: "pending" };
-  return { kind: "failed", message: (answer.error ?? `HTTP ${answer.status}`).slice(0, 500) };
+  return { kind: "failed", message: (answer.error ?? `HTTP ${answer.status}`).slice(0, 500), refused: true };
 }
 
 const uploadAnswerSchema = z.object({ public_id: z.string(), type: z.string(), version: z.number() }).passthrough();

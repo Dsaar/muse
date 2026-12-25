@@ -1,6 +1,7 @@
 /**
- * Queueing jobs: a prompt becomes a Message and one queued Generation per variation, and
- * a retry becomes one more queued Generation in the same slot. Rows first, provider
+ * Queueing jobs: a prompt becomes a Message and one queued Generation per variation, an
+ * Edit, Background or Remove press becomes a Message and one queued Generation (plan 08),
+ * and a retry becomes one more queued Generation in the same slot. Rows first, provider
  * later: nothing here calls Cloudinary (invariant 5), and the job runner (run.ts) picks
  * the rows up after the transaction commits.
  *
@@ -13,6 +14,7 @@
 import { io } from "next/cache";
 import { GENERATE_VARIATIONS } from "@/lib/actions/generate";
 import { isUniqueViolation } from "@/lib/data/errors";
+import type { EditKind } from "@/lib/studio/rules";
 import { db } from "@/prisma/db";
 
 export type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -64,35 +66,69 @@ export async function insertGenerateMessage(
   return { messageId: message.id, generationIds };
 }
 
-export type QueuePromptResult =
+/**
+ * Inserts an Edit, Background or Remove message and its one queued job, inside the
+ * caller's transaction (plan 08). The source must be one of the user's results in this
+ * chat: never the product photo, never another chat's or another user's. Returns null
+ * when it isn't, so the caller answers "not found" and writes nothing.
+ */
+export async function insertEditMessage(
+  tx: Tx,
+  userId: string,
+  input: { chatId: string; kind: EditKind; sourceAssetId: string; prompt: string | null; idempotencyKey: string },
+): Promise<{ messageId: string; generationIds: string[] } | null> {
+  const source = await tx.orm.public.Asset.where({ id: input.sourceAssetId, chatId: input.chatId, userId, kind: "generated" }).first();
+  if (!source) return null;
+
+  const message = await tx.orm.public.Message.create({
+    userId,
+    chatId: input.chatId,
+    kind: input.kind,
+    prompt: input.prompt,
+    sourceAssetId: source.id,
+    variationCount: 1,
+    idempotencyKey: input.idempotencyKey,
+  });
+  const generation = await tx.orm.public.Generation.create({
+    userId,
+    messageId: message.id,
+    slot: 1,
+    status: "queued",
+    cost: 0,
+    idempotencyKey: `${input.idempotencyKey}:1`,
+  });
+  await touchChatOf(tx, userId, message.id);
+  return { messageId: message.id, generationIds: [generation.id] };
+}
+
+export type QueueResult =
   | { kind: "queued"; messageId: string; generationIds: string[] }
   /** The same press again: the message it made the first time, and no new jobs. */
   | { kind: "repeat"; messageId: string }
-  /** The chat has a queued or running job: one prompt at a time per chat. */
+  /** The chat has a queued or running job: one job at a time per chat. */
   | { kind: "busy" }
-  /** Missing, deleted or someone else's. */
+  /** The chat (or, for an edit, the version) is missing, deleted or someone else's. */
   | { kind: "not_found" };
 
+type InsertInChat = (tx: Tx, chatId: string) => Promise<{ messageId: string; generationIds: string[] } | null>;
+
 /**
- * A prompt in a chat the user already has: 2 variations from the chat's product photo.
- * The chat row is locked (FOR NO KEY UPDATE, which doesn't block the children's foreign
- * key checks), so two presses in one chat can't both pass the busy check.
+ * The one way a press in an existing chat becomes rows. The chat row is locked (FOR NO
+ * KEY UPDATE, which doesn't block the children's foreign key checks), so two presses in
+ * one chat can't both pass the busy check. A repeat of the same key comes first, because
+ * the first press is what made the chat busy. The unique key backs the lock up (23505).
  */
-export async function queuePrompt(
-  userId: string,
-  input: { chatId: string; prompt: string | null; idempotencyKey: string },
-): Promise<QueuePromptResult> {
+async function queueInChat(userId: string, chatId: string, idempotencyKey: string, insert: InsertInChat): Promise<QueueResult> {
   await io();
   try {
-    return await db.transaction(async (tx): Promise<QueuePromptResult> => {
-      const chat = await tx.orm.public.Chat.where({ id: input.chatId, userId })
+    return await db.transaction(async (tx): Promise<QueueResult> => {
+      const chat = await tx.orm.public.Chat.where({ id: chatId, userId })
         .where((c) => c.deletedAt.isNull())
         .forNoKeyUpdate()
         .first();
       if (!chat) return { kind: "not_found" };
 
-      // A repeat comes before the busy check: the first press is what made the chat busy.
-      const earlier = await tx.orm.public.Message.where({ userId, idempotencyKey: input.idempotencyKey }).first();
+      const earlier = await tx.orm.public.Message.where({ userId, idempotencyKey }).first();
       if (earlier) return { kind: "repeat", messageId: earlier.id };
 
       const messages = await tx.orm.public.Message.where({ chatId: chat.id, userId })
@@ -100,24 +136,35 @@ export async function queuePrompt(
         .all();
       if (messages.some((m) => m.generations > 0)) return { kind: "busy" };
 
-      const upload = await tx.orm.public.Asset.where({ chatId: chat.id, userId, kind: "upload" }).first();
-      if (!upload) throw new Error(`Chat ${chat.id} has no product photo.`);
-
-      const queued = await insertGenerateMessage(tx, userId, {
-        chatId: chat.id,
-        sourceAssetId: upload.id,
-        prompt: input.prompt,
-        idempotencyKey: input.idempotencyKey,
-      });
-      return { kind: "queued", ...queued };
+      const queued = await insert(tx, chat.id);
+      return queued ? { kind: "queued", ...queued } : { kind: "not_found" };
     });
   } catch (error) {
-    // The lock makes this rare; the unique key is the backstop.
     if (!isUniqueViolation(error)) throw error;
-    const earlier = await db.orm.public.Message.where({ userId, idempotencyKey: input.idempotencyKey }).first();
+    const earlier = await db.orm.public.Message.where({ userId, idempotencyKey }).first();
     if (!earlier) throw error;
     return { kind: "repeat", messageId: earlier.id };
   }
+}
+
+/** A prompt in a chat the user already has: 2 variations from the chat's product photo. */
+export async function queuePrompt(
+  userId: string,
+  input: { chatId: string; prompt: string | null; idempotencyKey: string },
+): Promise<QueueResult> {
+  return queueInChat(userId, input.chatId, input.idempotencyKey, async (tx, chatId) => {
+    const upload = await tx.orm.public.Asset.where({ chatId, userId, kind: "upload" }).first();
+    if (!upload) throw new Error(`Chat ${chatId} has no product photo.`);
+    return insertGenerateMessage(tx, userId, { chatId, sourceAssetId: upload.id, prompt: input.prompt, idempotencyKey: input.idempotencyKey });
+  });
+}
+
+/** Edit, Background or Remove on one version in a chat: one new image from it (plan 08). */
+export async function queueEdit(
+  userId: string,
+  input: { chatId: string; kind: EditKind; sourceAssetId: string; prompt: string | null; idempotencyKey: string },
+): Promise<QueueResult> {
+  return queueInChat(userId, input.chatId, input.idempotencyKey, (tx, chatId) => insertEditMessage(tx, userId, { ...input, chatId }));
 }
 
 export type QueueRetryResult =
