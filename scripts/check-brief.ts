@@ -11,7 +11,7 @@ import { BRIEF_TEMPLATE, buildBrief, parseDirection, territories } from "../lib/
 import { parseFacts, type ProductFacts } from "../lib/cloudinary/vision";
 
 /** The sha256 of the four sample briefs below, for the template it names. */
-const SNAPSHOT = { template: "brief-1", sha256: "68a84c00a02d08ad51137ab8cbeae56b3fc67ebdbeb895d1175173c9378bb937" };
+const SNAPSHOT = { template: "brief-2", sha256: "03bc420d21141aeaef146d0c18e6d11eb65a2d11a97184b0bec5c6f9142e5246" };
 
 let failures = 0;
 function report(ok: boolean, name: string, detail = "") {
@@ -28,7 +28,7 @@ report(
   empty.prompt.includes("The client gave no direction, so every creative decision is yours.") && !empty.prompt.includes("The client wrote") && blank.prompt === empty.prompt,
   "1. An empty or blank prompt gives no direction",
 );
-report(empty.template === BRIEF_TEMPLATE && BRIEF_TEMPLATE === "brief-1", "   The template version is reported", empty.template);
+report(empty.template === BRIEF_TEMPLATE && BRIEF_TEMPLATE === SNAPSHOT.template, "   The template version is reported", empty.template);
 
 // 2. Each slot has its own territory and voice.
 const bySlot = [1, 2, 3, 4].map((slot) => buildBrief({ userPrompt: null, facts, slot }).prompt);

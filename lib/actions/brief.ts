@@ -12,7 +12,12 @@ import type { ProductCategory, ProductFacts } from "@/lib/cloudinary/vision";
  * copy voice. The product, its label and its logo stay exactly as photographed.
  */
 
-export const BRIEF_TEMPLATE = "brief-1";
+/**
+ * brief-1 (plan 07) asked for "the middle 80% of the height", and the model set headlines
+ * at or above the band's top edge, so 2 of 4 lost part of the headline in the square crop.
+ * brief-2 names the bands in concrete terms.
+ */
+export const BRIEF_TEMPLATE = "brief-2";
 
 type Territory = { name: string; direction: string; voice: string };
 
@@ -174,9 +179,10 @@ export function buildBrief(input: { userPrompt: string | null; facts: ProductFac
 
   const layout = [
     "LAYOUT",
-    "Portrait 4:5. The same image will be cropped to a centered square and widened to 16:9. " +
-      "Keep the product and all text inside the centered square, the middle 80% of the height, with clear space around them. " +
-      "Put only background in the top and bottom tenths.",
+    "Portrait 4:5. The same image will also be cropped to a centered square, which cuts off the top 10% and the bottom 10% of the canvas, and widened to 16:9. " +
+      "Keep the top 15% and the bottom 15% of the canvas as plain background: no text and no part of the product there. " +
+      "Start the headline below the top 15% line and keep the whole product above the bottom 15% line, with clear space around both. " +
+      "The headline may sit above, beside or across the product, but never in those bands.",
   ];
 
   const prompt = [

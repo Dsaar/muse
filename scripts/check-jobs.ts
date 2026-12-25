@@ -13,6 +13,7 @@
  */
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
+import { BRIEF_TEMPLATE } from "../lib/actions/brief";
 import { createChatWithUpload } from "../lib/data/chats";
 import { awaitRead, failRead, failStaleReads, finishRead, readyFacts, startRead } from "../lib/data/product-reads";
 import { queuePrompt, queueRetry } from "../lib/jobs/queue";
@@ -170,12 +171,12 @@ async function main() {
     const g1Saved = await job(g1);
     const g2Saved = await job(g2);
     report(
-      g1Saved?.promptTemplate === "brief-1" &&
+      g1Saved?.promptTemplate === BRIEF_TEMPLATE &&
         !!g1Saved.providerPrompt?.includes("The client wrote: A bottle on a beach") &&
         !g1Saved.providerPrompt.includes("It is a") &&
         g1Saved.providerPrompt.includes(`this territory: ${g1Saved.slot === 1 ? "Hero" : "Twist"}.`) &&
         g2Saved?.providerPrompt !== g1Saved.providerPrompt,
-      "11. A refused job saved its brief (template brief-1, the user's words, its slot's territory, no facts without a read)",
+      `11. A refused job saved its brief (template ${BRIEF_TEMPLATE}, the user's words, its slot's territory, no facts without a read)`,
       `${g1Saved?.promptTemplate}, ${g1Saved?.providerPrompt?.length} characters, slots ${g1Saved?.slot} and ${g2Saved?.slot} differ`,
     );
 
