@@ -17,11 +17,15 @@ const ASPECT_RATIO = "4:5";
 const RESOLUTION = "1K";
 
 /** A seed per job, from its id: stable for that job, different for each variation and retry. */
-function seedFor(generationId: string): number {
+export function seedFor(generationId: string): number {
   return createHash("sha256").update(generationId).digest().readUInt32BE(0) % 2_147_483_647;
 }
 
-/** The prompt is sent exactly as given: the job has already saved it on the Generation. */
+/**
+ * One image from one reference image, for Generate (the product photo) and Edit (the
+ * selected version, plan 08). The prompt is sent exactly as given: the job has already
+ * saved it on the Generation.
+ */
 export function generateRequest(input: { generationId: string; sourceAssetId: string; prompt: string }): GenerationRequest {
   return {
     generationId: input.generationId,

@@ -2,16 +2,23 @@
  * npm run check:brief
  *
  * Proves the creative brief and the product read's parser as plain text, with no network
- * and nothing spent (plan 07). The snapshot pins the wording of the current template:
- * change any word and this fails until BRIEF_TEMPLATE is bumped and the snapshot updated.
+ * and nothing spent (plan 07), and the pills' requests: the edit template and the
+ * Background and Remove transformations (plan 08). The snapshots pin the wording of the
+ * current templates: change any word and this fails until the template is bumped and
+ * its snapshot updated.
  * --print shows the full brief for an empty prompt and for Instagram "Built for rain".
  */
 import { createHash } from "node:crypto";
-import { BRIEF_TEMPLATE, buildBrief, parseDirection, territories } from "../lib/actions/brief";
+import { BRIEF_TEMPLATE, buildBrief, LAYOUT_SECTION, NEVER_SECTION, parseDirection, territories } from "../lib/actions/brief";
+import { buildEdit, EDIT_TEMPLATE } from "../lib/actions/edit";
+import { BACKGROUND_TEMPLATE, backgroundEffect, cleanEffectText, REMOVE_TEMPLATE, removeEffect } from "../lib/actions/effects";
+import { engineFor, planJob } from "../lib/actions/plan";
 import { parseFacts, type ProductFacts } from "../lib/cloudinary/vision";
 
 /** The sha256 of the four sample briefs below, for the template it names. */
 const SNAPSHOT = { template: "brief-2", sha256: "03bc420d21141aeaef146d0c18e6d11eb65a2d11a97184b0bec5c6f9142e5246" };
+/** The sha256 of the sample edit prompts and effect transformations in section 9, for the templates it names. */
+const PILLS_SNAPSHOT = { templates: "edit-1|background-1|remove-1", sha256: "246152f1a050cabbcbeac4a9f5edcb9d1a890b9fe37aac366e4f06c4c72a2c18" };
 
 let failures = 0;
 function report(ok: boolean, name: string, detail = "") {
@@ -92,9 +99,88 @@ const refused: [string, string][] = [
 ];
 for (const [name, value] of refused) report(parseFacts(value) === null, `   Refuses: ${name}`);
 
+// 9. The pills (plan 08): the edit template, the effect transformations and the cleaning.
+const gold = buildEdit({ userPrompt: "make the headline gold" });
+report(
+  gold.template === EDIT_TEMPLATE &&
+    gold.prompt.startsWith("Edit the advertisement in image [1]. Make only this change: make the headline gold") &&
+    !gold.prompt.includes("The headline becomes exactly") &&
+    gold.prompt.includes(NEVER_SECTION.join("\n")) &&
+    gold.prompt.includes(LAYOUT_SECTION.join("\n")),
+  "9. Edit sends the words verbatim, with the brief's NEVER and LAYOUT sections",
+);
+const retitle = buildEdit({ userPrompt: 'change the headline to "Rain ready"' });
+report(retitle.prompt.includes('The headline becomes exactly "Rain ready", letter for letter.'), '   A quote in an edit is the exact new headline');
+let emptyRefused = false;
+try {
+  buildEdit({ userPrompt: "  " });
+} catch {
+  emptyRefused = true;
+}
+report(emptyRefused, "   An empty edit is refused");
+
+const cleaning: [string | null, string | null][] = [
+  ["the cup, left; (big)", "the%20cup%20left%20big"],
+  ["the kid's café", "the%20kid%27s%20caf%C3%A9"],
+  ["a/b:c", "a%20b%20c"],
+  ["  sun-lit   beach ", "sun-lit%20beach"],
+  ["!!! ;;", null],
+  [null, null],
+];
+for (const [input, expected] of cleaning) {
+  const got = cleanEffectText(input);
+  report(got === expected, `   Cleans ${JSON.stringify(input)}`, `${got}`);
+}
+
+const removal = removeEffect({ prompt: "the shadow" });
+report(
+  removal.transformation === "e_gen_remove:prompt_the%20shadow;remove-shadow_true" && removal.template === REMOVE_TEMPLATE,
+  "   Remove builds e_gen_remove with the shadow",
+  removal.transformation,
+);
+let wordlessRefused = false;
+try {
+  removeEffect({ prompt: "??" });
+} catch {
+  wordlessRefused = true;
+}
+report(wordlessRefused, "   Remove with no words is refused");
+
+const ID_A = "0193f2a0-0000-7000-8000-000000000001";
+const ID_B = "0193f2a0-0000-7000-8000-000000000002";
+const auto = backgroundEffect({ prompt: null, generationId: ID_A });
+const beach = backgroundEffect({ prompt: "an empty beach at dawn", generationId: ID_A });
+const retried = backgroundEffect({ prompt: "an empty beach at dawn", generationId: ID_B });
+report(
+  /^e_gen_background_replace:seed_\d+$/.test(auto.transformation) &&
+    /^e_gen_background_replace:prompt_an%20empty%20beach%20at%20dawn;seed_\d+$/.test(beach.transformation) &&
+    backgroundEffect({ prompt: "an empty beach at dawn", generationId: ID_A }).transformation === beach.transformation &&
+    retried.transformation !== beach.transformation &&
+    beach.template === BACKGROUND_TEMPLATE,
+  "   Background: optional words, a seed per job (same job same URL, a retry a new one)",
+  `${auto.transformation} | ${beach.transformation} | ${retried.transformation}`,
+);
+report(
+  engineFor("generate") === "generation" && engineFor("edit") === "generation" && engineFor("background") === "effect" && engineFor("remove") === "effect",
+  "   Generate and Edit are generation tasks, Background and Remove are effects",
+);
+const planned = planJob({ kind: "remove", userPrompt: "the shadow", slot: 1, facts: null, generationId: ID_A });
+report(planned.engine === "effect" && planned.text === removal.transformation && planned.template === REMOVE_TEMPLATE, "   planJob saves the exact transformation and its template");
+
+const pillsSha = createHash("sha256")
+  .update([gold.prompt, retitle.prompt, removal.transformation, auto.transformation, beach.transformation].join("\n---\n"))
+  .digest("hex");
+const pillTemplates = [EDIT_TEMPLATE, BACKGROUND_TEMPLATE, REMOVE_TEMPLATE].join("|");
+report(
+  PILLS_SNAPSHOT.templates === pillTemplates && PILLS_SNAPSHOT.sha256 === pillsSha,
+  `10. The pills match the ${pillTemplates} snapshot`,
+  PILLS_SNAPSHOT.sha256 === pillsSha ? pillsSha : `got ${pillsSha}: if the wording changed on purpose, bump the template and update PILLS_SNAPSHOT`,
+);
+
 if (process.argv.includes("--print")) {
   console.log("\n--- empty prompt, slot 1 ---\n" + empty.prompt);
   console.log('\n--- Instagram "Built for rain", slot 2 ---\n' + insta.prompt);
+  console.log("\n--- edit: make the headline gold ---\n" + gold.prompt);
 }
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll brief checks passed.");

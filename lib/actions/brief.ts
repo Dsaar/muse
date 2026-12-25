@@ -131,6 +131,26 @@ export function factsLine(facts: ProductFacts | null): string | null {
   return `It is ${article(facts.product)} ${facts.product}, ${article(category)} ${category} product, in ${list(facts.colors)}${made}.`;
 }
 
+/**
+ * What no ad may contain. Shared with the edit template (lib/actions/edit.ts), so a change
+ * here is a new BRIEF_TEMPLATE and a new EDIT_TEMPLATE.
+ */
+export const NEVER_SECTION: readonly string[] = [
+  "NEVER",
+  "No prices, discounts or offers. No ratings, reviews, awards, certifications, or health, performance or environmental claims. " +
+    "No brand names, logos, trademarks, websites or handles, except what is printed on the product or written by the client. " +
+    "No watermarks, interface elements, borders or mockup frames.",
+];
+
+/** The bands every size keeps (plan 07, brief-2). Shared with the edit template, like NEVER_SECTION. */
+export const LAYOUT_SECTION: readonly string[] = [
+  "LAYOUT",
+  "Portrait 4:5. The same image will also be cropped to a centered square, which cuts off the top 10% and the bottom 10% of the canvas, and widened to 16:9. " +
+    "Keep the top 15% and the bottom 15% of the canvas as plain background: no text and no part of the product there. " +
+    "Start the headline below the top 15% line and keep the whole product above the bottom 15% line, with clear space around both. " +
+    "The headline may sit above, beside or across the product, but never in those bands.",
+];
+
 export type Brief = { prompt: string; template: typeof BRIEF_TEMPLATE };
 
 export function buildBrief(input: { userPrompt: string | null; facts: ProductFacts | null; slot: number }): Brief {
@@ -170,29 +190,14 @@ export function buildBrief(input: { userPrompt: string | null; facts: ProductFac
       `Add no other text besides the headline${direction.support ? ", the supporting line" : ""} and what is printed on the product.`,
   );
 
-  const never = [
-    "NEVER",
-    "No prices, discounts or offers. No ratings, reviews, awards, certifications, or health, performance or environmental claims. " +
-      "No brand names, logos, trademarks, websites or handles, except what is printed on the product or written by the client. " +
-      "No watermarks, interface elements, borders or mockup frames.",
-  ];
-
-  const layout = [
-    "LAYOUT",
-    "Portrait 4:5. The same image will also be cropped to a centered square, which cuts off the top 10% and the bottom 10% of the canvas, and widened to 16:9. " +
-      "Keep the top 15% and the bottom 15% of the canvas as plain background: no text and no part of the product there. " +
-      "Start the headline below the top 15% line and keep the whole product above the bottom 15% line, with clear space around both. " +
-      "The headline may sit above, beside or across the product, but never in those bands.",
-  ];
-
   const prompt = [
     ["Art direct and design one finished, print-quality advertisement for the product in image [1]."],
     product,
     client,
     idea,
     headline,
-    never,
-    layout,
+    NEVER_SECTION,
+    LAYOUT_SECTION,
   ]
     .map((section) => section.join("\n"))
     .join("\n\n");
