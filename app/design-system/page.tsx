@@ -52,6 +52,7 @@ import { SpacingScale } from "./_parts/spacing-scale";
 import { Swatch } from "./_parts/swatch";
 import { TypeSpecimen } from "./_parts/type-specimen";
 import { EditStates } from "./_parts/edit-states";
+import { PreviewStates } from "./_parts/preview-states";
 import { TeamStates } from "./_parts/team-states";
 import { VariationStates } from "./_parts/variation-states";
 
@@ -298,6 +299,10 @@ export default function DesignSystemPage() {
 
       <Panel title="Edits and versions" suffix="(plan 08, not on the board)">
         <EditStates />
+      </Panel>
+
+      <Panel title="Headline, resize and download" suffix="(plan 10, not on the board)">
+        <PreviewStates />
       </Panel>
 
       <Panel title="Teams" suffix="(plan 09, not on the board)">

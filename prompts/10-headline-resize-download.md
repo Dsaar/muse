@@ -31,7 +31,7 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
 - **Text size follows length** (default), so a headline fits the band in two lines at most. The unit is the output's short side. Up to 24 characters use 7.5% of it, up to 48 use 6%, and longer ones use 4.8%. It wraps at 84% of the short side, sits `g_south` at 4.5% of the height, and has the same pixel size in every format. The step 7 screenshots tune these numbers.
 - **The file name** (default): `admuse-<chat title slug>-variation-<n>-v<m>-<1x1|4x5|16x9>`. The slug is lower case `a-z0-9` with hyphens, accents folded, at most 40 characters, and "ad" when nothing is left. `fl_attachment` allows letters, digits, `_`, `-`, `!` and spaces, so the name is valid by construction, and Cloudinary adds `.jpg`.
 - **Preview URLs show the headline** (default). Each asset gets a signed URL per format with the crop and the headline, capped at 1200 px wide, in WebP. Thumbnails stay clean. These are standard transformations, signed locally, so three per asset cost nothing to make.
-- **Headline in the UI** (default, no design attached). A Headline button (`Type` icon) joins Edit, Resize and Download. It opens an inline row under the image, the way Resize opens the chips: a `TextField` (max 80), Save, and Remove when one is set. Enter saves. From 768 px the four buttons sit in one row, and below that in a 2 × 2 grid.
+- **Headline in the UI** (default, no design attached). A Headline button (`Type` icon) joins Edit, Resize and Download. It opens an inline row under the image, the way Resize opens the chips: a `TextField` (max 80), Save, and Remove when one is set. Enter saves. The four buttons sit in a 2 × 2 grid at every width (changed in step 6: in one row they overflowed the preview column by 52 px at 1440 and 95 px at 1024).
 - **Make 16:9 in the UI** (default). The existing `FillNeeded` box gets four states: ready ("Make 16:9 · 1 credit", the existing copy), busy (disabled, "Wait for … to finish"), making ("Making the 16:9 version", polled like any job), and failed ("Couldn't make 16:9" with Retry). While a fill runs, the composer's blocker says "Wait for the 16:9 version to finish", because one job at a time per chat covers every pill.
 
 ## Context
@@ -122,9 +122,9 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
   - `getDownloadUrl` signs the attachment URL, and the route is unchanged
 
   (check: typecheck. curl on the route for the cases in Verification)
-- [ ] 6. UI:
+- [x] 6. UI:
   - the Headline button and inline editor, the four `FillNeeded` states, polling an in-flight fill with `useMessageStatus`, and the composer blocker
-  - the 2 × 2 action grid below 768 px
+  - the 2 × 2 action grid
   - the `/design-system` preview states: a headline set, the editor open, and fill ready, making and failed
 
   (check: screenshots at 1440, 1024 and 390 px, with no overflow)

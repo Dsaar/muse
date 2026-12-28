@@ -1,13 +1,14 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { retryGeneration, sendEdit, sendPrompt } from "@/app/studio/actions";
-import { isFinal, type Asset, type Chat, type Format } from "@/lib/data/types";
+import { makeFill, retryGeneration, saveHeadline, sendEdit, sendPrompt } from "@/app/studio/actions";
+import { isFinal, type Asset, type Chat, type FillState, type Format } from "@/lib/data/types";
 import type { EditKind } from "@/lib/studio/rules";
 import { versionLabel, versionLine } from "@/lib/studio/versions";
 import type { EditMode } from "./composer";
 import { Conversation } from "./conversation";
 import { PreviewPanel } from "./preview-panel";
+import { useMessageStatus } from "./use-message-status";
 
 type Done = { asset: Asset; messageId: string };
 
@@ -86,7 +87,65 @@ function useChatActions(chatId: string) {
     }
   }
 
-  return { sending, retrying, problem, send, retry, edit };
+  // Make 16:9 and the headline (plan 10) show their own problems in the preview, not under the composer.
+  const [fillPressing, setFillPressing] = useState(false);
+  const [fillProblem, setFillProblem] = useState<string | null>(null);
+  const [headlineSaving, setHeadlineSaving] = useState(false);
+  const [headlineProblem, setHeadlineProblem] = useState<string | null>(null);
+
+  /** Make 16:9 on one version, or Retry its failed fill. Once per image: a second press starts nothing. */
+  async function fill(sourceAssetId: string, retryOf?: string) {
+    setFillProblem(null);
+    setFillPressing(true);
+    try {
+      const result = retryOf
+        ? await retryGeneration({ generationId: retryOf, idempotencyKey: crypto.randomUUID() })
+        : await makeFill({ chatId, sourceAssetId, idempotencyKey: crypto.randomUUID() });
+      if (!result.ok) setFillProblem(result.error);
+    } catch {
+      setFillProblem("Couldn't make the 16:9 version. Try again.");
+    } finally {
+      setFillPressing(false);
+    }
+  }
+
+  /** Sets or clears one version's headline. True when it was saved. */
+  async function headline(assetId: string, text: string | null): Promise<boolean> {
+    setHeadlineProblem(null);
+    setHeadlineSaving(true);
+    try {
+      const result = await saveHeadline({ assetId, headline: text });
+      if (!result.ok) setHeadlineProblem(result.error);
+      return result.ok;
+    } catch {
+      setHeadlineProblem("Couldn't save the headline. Try again.");
+      return false;
+    } finally {
+      setHeadlineSaving(false);
+    }
+  }
+
+  return {
+    sending,
+    retrying,
+    problem,
+    send,
+    retry,
+    edit,
+    fill,
+    fillPressing,
+    fillProblem,
+    headline,
+    headlineSaving,
+    headlineProblem,
+    clearHeadlineProblem: () => setHeadlineProblem(null),
+  };
+}
+
+/** Polls a running 16:9 fill (plan 10). Fills aren't turns in the conversation, so nothing else watches them. */
+function FillWatcher({ fill }: { fill: FillState }) {
+  useMessageStatus(fill.messageId, [fill.status]);
+  return null;
 }
 
 /**
@@ -103,6 +162,7 @@ export function ChatWorkspace({ chat }: { chat: Chat }) {
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [format, setFormat] = useState<Format>("4:5");
   const [resizing, setResizing] = useState(false);
+  const [editingHeadline, setEditingHeadline] = useState(false);
   // Null in Generate mode; the chosen pill while the composer edits the selected version (plan 08).
   const [editKind, setEditKind] = useState<EditKind | null>(null);
   const previewTop = useRef<HTMLDivElement>(null);
@@ -117,9 +177,16 @@ export function ChatWorkspace({ chat }: { chat: Chat }) {
   const siblings = selected ? done.filter((d) => d.messageId === selected.messageId).map((d) => d.asset) : [];
   const newest = chat.messages.at(-1);
   const pending = selected ? null : (newest?.generations[0] ?? null);
-  // One job at a time per chat: the server refuses a second one too.
+  // One job at a time per chat, a 16:9 fill included: the server refuses a second one too.
   const inFlight = chat.messages.find((message) => message.generations.some((g) => !isFinal(g.status)));
-  const blocker = inFlight ? (inFlight.kind === "generate" ? "Wait for these variations to finish" : "Wait for this edit to finish") : null;
+  const fillInFlight = done.map((d) => d.asset.fill).find((fill) => fill !== null && !isFinal(fill.status)) ?? null;
+  const blocker = inFlight
+    ? inFlight.kind === "generate"
+      ? "Wait for these variations to finish"
+      : "Wait for this edit to finish"
+    : fillInFlight
+      ? "Wait for the 16:9 version to finish"
+      : null;
   // The selected version's line for the strip: from V1, then forward along its newest branch.
   const doneAssets = done.map((d) => d.asset);
   const lineIds = versionLine(doneAssets, selected?.asset.id ?? null);
@@ -164,6 +231,12 @@ export function ChatWorkspace({ chat }: { chat: Chat }) {
     showPreviewOnPhone();
   }
 
+  function toggleHeadline() {
+    actions.clearHeadlineProblem();
+    setEditingHeadline((open) => !open);
+    showPreviewOnPhone();
+  }
+
   return (
     <>
       <Conversation
@@ -195,8 +268,31 @@ export function ChatWorkspace({ chat }: { chat: Chat }) {
         onFormatChange={setFormat}
         resizing={resizing}
         onResize={toggleResize}
+        editingHeadline={editingHeadline}
+        onHeadline={toggleHeadline}
+        headline={
+          selected
+            ? {
+                onSave: (text) => actions.headline(selected.asset.id, text),
+                saving: actions.headlineSaving,
+                problem: actions.headlineProblem,
+              }
+            : undefined
+        }
+        fill={
+          selected
+            ? {
+                onMake: () => void actions.fill(selected.asset.id),
+                onRetry: (generationId) => void actions.fill(selected.asset.id, generationId),
+                pressing: actions.fillPressing,
+                blocker,
+                problem: actions.fillProblem,
+              }
+            : undefined
+        }
         anchorRef={previewTop}
       />
+      {fillInFlight ? <FillWatcher key={fillInFlight.messageId} fill={fillInFlight} /> : null}
     </>
   );
 }
