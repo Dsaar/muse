@@ -24,6 +24,7 @@ import { resultPublicId, type FindResult } from "../lib/cloudinary/generation";
 import { createChatWithUpload } from "../lib/data/chats";
 import { insertFillMessage, queueEdit, queueFill, queueRetry } from "../lib/jobs/queue";
 import { isUniqueViolation } from "../lib/data/errors";
+import { setHeadline } from "../lib/data/headlines";
 import { resumeStuck } from "../lib/jobs/recover";
 import { finishJob, runJob } from "../lib/jobs/run";
 import { versionLine } from "../lib/studio/versions";
@@ -314,6 +315,37 @@ async function main() {
       backstop = isUniqueViolation(error) ? "23505" : String(error);
     }
     report(backstop === "23505", "    A second fill message for V1, written past the queue, is refused by message_fill169_once", backstop);
+
+    // 12. The headline (plan 10): set and cleared in place on a result of the workspace, nowhere else.
+    const headlineOf = async (id: string) => (await db.orm.public.Asset.where({ id }).first())?.headline;
+    const set = await setHeadline(USER_A, v1, "Built for rain");
+    const afterSet = await headlineOf(v1);
+    const byB = await setHeadline(USER_B, v1, "Not yours");
+    const onPhoto = await setHeadline(USER_A, upload!.id, "Photo");
+    const onFill = await setHeadline(USER_A, filled, "Fill");
+    const missingHeadline = await setHeadline(USER_A, randomUUID(), "Missing");
+    report(
+      set && afterSet === "Built for rain" && !byB && !onPhoto && !onFill && !missingHeadline && (await headlineOf(v1)) === "Built for rain" && (await headlineOf(filled)) === null,
+      "12. A headline is set on the workspace's result; another workspace, the photo, a fill and a missing id change nothing",
+      `set ${set}, B ${byB}, photo ${onPhoto}, fill ${onFill}, missing ${missingHeadline}; V1 says ${JSON.stringify(await headlineOf(v1))}`,
+    );
+    const v1Before = await db.orm.public.Asset.where({ id: v1 }).first();
+    const cleared = await setHeadline(USER_A, v1, null);
+    const v1After = await db.orm.public.Asset.where({ id: v1 }).first();
+    report(
+      cleared && v1After?.headline === null && v1After.publicId === v1Before?.publicId && v1After.version === v1Before?.version,
+      "    Clearing it sets null, and the image's pixels (public id, version) stay as they were",
+      `cleared ${cleared}, now ${v1After?.headline}`,
+    );
+    let tooLong = "no error";
+    try {
+      await setHeadline(USER_A, v1, "x".repeat(81));
+    } catch (error) {
+      let state: unknown = null;
+      for (let e: unknown = error; e && typeof e === "object" && !state; e = (e as { cause?: unknown }).cause) state = (e as { sqlState?: unknown }).sqlState;
+      tooLong = typeof state === "string" ? state : String(error).slice(0, 120);
+    }
+    report(tooLong === "23514", "    81 characters written past the action are refused by asset_headline_length", tooLong);
   } finally {
     console.log(`\nCleaning up: ${await cleanUp()} user row(s) deleted`);
     await db.close();

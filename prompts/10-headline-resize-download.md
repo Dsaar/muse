@@ -115,7 +115,7 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
   - the `makeFill` action
 
   `check:edits` gets a fill section: one queue, a repeat key, another key on the same image returning the same message, the upload refused, a fill result refused, another workspace not found, busy both ways, Retry of a failed fill in the same message, and recovery reading the effect engine. (check: `npm run check:edits` ✅, 0 AI. `npm run check:auth` ✅)
-- [ ] 4. Headline: the `setHeadline` action (set, change, clear) on `Asset`. `check:edits` gets a headline section: 1 to 80, emoji refused, the upload and a fill result refused, another workspace changing 0 rows. (check: `npm run check:edits` ✅)
+- [x] 4. Headline: the `setHeadline` action (set, change, clear) on `Asset`. `check:edits` gets a headline section: 1 to 80, emoji refused, the upload and a fill result refused, another workspace changing 0 rows. (check: `npm run check:edits` ✅)
 - [ ] 5. Data layer:
   - the `Asset` view gets `headline`, `views` (a signed URL per format, with the headline) and `fill` (`messageId`, `generationId`, `status`, `refunded`), and `fill169` is removed
   - the lineage walk moves to `lib/studio/versions.ts`, so `getDownload` can name the file

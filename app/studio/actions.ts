@@ -14,7 +14,9 @@ import { requireUserId, requireWorkspace } from "@/lib/auth";
 import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
 import { findUpload, signUpload, uploadPublicId, type UploadTicket } from "@/lib/cloudinary/uploads";
 import { chatTitle, createChatWithUpload } from "@/lib/data/chats";
+import { setHeadline } from "@/lib/data/headlines";
 import { readyFacts, startRead } from "@/lib/data/product-reads";
+import { cleanHeadline } from "@/lib/actions/presentation";
 import { queueEdit, queueFill, queuePrompt, queueRetry } from "@/lib/jobs/queue";
 import { runRead } from "@/lib/jobs/read";
 import { runJob, runJobs } from "@/lib/jobs/run";
@@ -205,6 +207,29 @@ export async function makeFill(input: unknown): Promise<ChatActionResult> {
   if (result.kind === "not_found") return { ok: false, error: "That version isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for the current images to finish." };
   if (result.kind === "queued") after(() => runJobs(session.workspaceId, result.generationIds));
+
+  refresh();
+  return { ok: true };
+}
+
+const headlineInput = z
+  .object({ assetId: z.uuid(), headline: z.string().max(1000).nullable() })
+  .transform(({ assetId, headline }) => ({ assetId, cleaned: cleanHeadline(headline) }));
+
+/**
+ * Sets or clears the headline on one ad (plan 10). It's drawn by a signed overlay in every
+ * format and download, so no new image is made. Empty clears it. One per image, shared by
+ * the workspace.
+ */
+export async function saveHeadline(input: unknown): Promise<ChatActionResult> {
+  const { workspaceId } = await requireWorkspace();
+  const parsed = headlineInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Couldn't save that headline." };
+  const { assetId, cleaned } = parsed.data;
+  if (!cleaned.ok) return { ok: false, error: cleaned.error };
+
+  const saved = await setHeadline(workspaceId, assetId, cleaned.headline);
+  if (!saved) return { ok: false, error: "That version isn't available anymore." };
 
   refresh();
   return { ok: true };
