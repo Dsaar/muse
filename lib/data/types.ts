@@ -45,7 +45,13 @@ export type MessageKind = "generate" | "edit" | "background" | "remove" | "fill1
  * Who sent a prompt in a team chat (plan 09): Clerk's name and photo, read when the chat
  * loads and never stored. "You" for the viewer's own.
  */
-export type Sender = { name: string; image: string | null; isYou: boolean };
+export type Sender = {
+  name: string;
+  image: string | null;
+  isYou: boolean;
+  /** False for "Teammate" (Clerk didn't answer) and "Former member": no initial to show. */
+  known: boolean;
+};
 
 /** One prompt or pill press and the generations it paid for. */
 export type Message = {

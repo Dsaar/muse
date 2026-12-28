@@ -52,6 +52,7 @@ import { SpacingScale } from "./_parts/spacing-scale";
 import { Swatch } from "./_parts/swatch";
 import { TypeSpecimen } from "./_parts/type-specimen";
 import { EditStates } from "./_parts/edit-states";
+import { TeamStates } from "./_parts/team-states";
 import { VariationStates } from "./_parts/variation-states";
 
 /** Only titled in development, so the production 404 does not name the page. */
@@ -297,6 +298,10 @@ export default function DesignSystemPage() {
 
       <Panel title="Edits and versions" suffix="(plan 08, not on the board)">
         <EditStates />
+      </Panel>
+
+      <Panel title="Teams" suffix="(plan 09, not on the board)">
+        <TeamStates />
       </Panel>
 
       <Panel title="Tokens" suffix="(not on the board)">

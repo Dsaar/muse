@@ -1,4 +1,5 @@
 import { User } from "lucide-react";
+import type { Sender } from "@/lib/data/types";
 import { Avatar } from "@/components/ui/avatar";
 import { LogoMark } from "@/components/ui/logo";
 import { LocalTime } from "./local-time";
@@ -6,7 +7,7 @@ import { LocalTime } from "./local-time";
 type MessageBubbleProps = {
   from: "user" | "assistant";
   /** Who sent a user turn, in team chats (plan 09): their photo (or initial) and name above the text. */
-  sender?: { name: string; image: string | null; isYou: boolean } | null;
+  sender?: Sender | null;
   time?: Date;
   children: React.ReactNode;
 };
@@ -16,10 +17,11 @@ export function NoPromptNote({ text = "No prompt. Art directed from your photo."
   return <span className="text-ink-muted">{text}</span>;
 }
 
-/** The avatar of a user turn: a teammate's photo or initial, or the plain person icon for you. */
+/** The avatar of a user turn: a teammate's photo or initial, or the plain person icon for you and for an unknown sender. */
 function SenderAvatar({ sender }: { sender: MessageBubbleProps["sender"] }) {
   if (!sender || sender.isYou) return <Avatar icon={User} alt="You" className="size-10" />;
   if (sender.image) return <Avatar src={sender.image} alt={sender.name} className="size-10" />;
+  if (!sender.known) return <Avatar icon={User} alt={sender.name} className="size-10" />;
   return <Avatar initials={sender.name.charAt(0)} alt={sender.name} className="size-10" />;
 }
 

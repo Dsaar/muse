@@ -60,6 +60,20 @@ const sidebar: Elements = {
  */
 const studio = "/studio";
 
+/** What shows until Clerk has loaded, sized like the real trigger so nothing moves. */
+export function TeamSwitcherPlaceholder({ variant }: { variant: "header" | "sidebar" }) {
+  return variant === "header" ? (
+    <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line lg:h-13 lg:w-36">
+      <span className="size-8 rounded-full bg-sand lg:size-9" />
+    </span>
+  ) : (
+    <span aria-hidden className="flex h-14 items-center gap-3 pl-2">
+      <span className="size-10 shrink-0 rounded-full bg-sand" />
+      <span className="h-3 w-24 rounded-full bg-sand" />
+    </span>
+  );
+}
+
 /**
  * Personal and the user's teams (Clerk Organizations). Creating a team, inviting people
  * (Manage → Members), accepting invitations and switching all happen in Clerk's own menu.
@@ -69,17 +83,7 @@ const studio = "/studio";
 export function TeamSwitcher({ variant, className }: { variant: "header" | "sidebar"; className?: string }) {
   const hydrated = useHydrated();
 
-  const placeholder =
-    variant === "header" ? (
-      <span aria-hidden className="flex size-11 shrink-0 items-center justify-center rounded-full border border-line lg:h-13 lg:w-36">
-        <span className="size-8 rounded-full bg-sand lg:size-9" />
-      </span>
-    ) : (
-      <span aria-hidden className="flex h-14 items-center gap-3 pl-2">
-        <span className="size-10 shrink-0 rounded-full bg-sand" />
-        <span className="h-3 w-24 rounded-full bg-sand" />
-      </span>
-    );
+  const placeholder = <TeamSwitcherPlaceholder variant={variant} />;
 
   const switcher = (
     <OrganizationSwitcher

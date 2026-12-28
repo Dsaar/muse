@@ -22,15 +22,16 @@ const profileSchema = z.object({
   emailAddresses: z.array(z.object({ emailAddress: z.string() })),
 });
 
-type Profile = { name: string; image: string | null };
+type Profile = { name: string; image: string | null; known: boolean };
 
-const UNKNOWN: Profile = { name: "Teammate", image: null };
+const UNKNOWN: Profile = { name: "Teammate", image: null, known: false };
 /** A sender Clerk no longer knows: their account was deleted. Their prompts stay with the team. */
-const FORMER: Profile = { name: "Former member", image: null };
+const FORMER: Profile = { name: "Former member", image: null, known: false };
 
 function profileOf(user: z.infer<typeof profileSchema>): Profile {
   const emailName = user.emailAddresses[0]?.emailAddress.split("@")[0];
-  return { name: user.firstName?.trim() || emailName || UNKNOWN.name, image: user.hasImage ? user.imageUrl : null };
+  const name = user.firstName?.trim() || emailName;
+  return name ? { name, image: user.hasImage ? user.imageUrl : null, known: true } : UNKNOWN;
 }
 
 function timeout(ms: number): Promise<never> {
@@ -65,7 +66,7 @@ export async function withSenders(chat: Chat, session: Session): Promise<Chat> {
   const profiles = await senderProfiles(others);
 
   const senderOf = (senderId: string): Sender => {
-    if (senderId === session.userId) return { name: "You", image: null, isYou: true };
+    if (senderId === session.userId) return { name: "You", image: null, isYou: true, known: true };
     const profile = profiles === null ? UNKNOWN : (profiles.get(senderId) ?? FORMER);
     return { ...profile, isYou: false };
   };
