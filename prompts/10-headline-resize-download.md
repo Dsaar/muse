@@ -1,6 +1,6 @@
 # 10 · Headline, resize and download
 
-Status: approved
+Status: done
 
 **Request:** "Add a headline, resize and download to the preview using the cloudinary skills. Draw the headline on the image with a text overlay instead of saving a new file, make 4 by 5 a smart crop, and make 16 by 9 a generative fill that runs once and is reused after that. Give downloads a readable file name."
 
@@ -128,7 +128,7 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
   - the `/design-system` preview states: a headline set, the editor open, and fill ready, making and failed
 
   (check: screenshots at 1440, 1024 and 390 px, with no overflow)
-- [ ] 7. End to end in the browser, in a chat with real ads:
+- [x] 7. End to end in the browser, in a chat with real ads:
   - set a headline with a comma and an accent, and look at 1:1, 4:5 and 16:9
   - Make 16:9 (1 real fill), then press again, and in a second tab as a teammate, and see that nothing new starts
   - change the headline, and see 16:9 update with no new fill
@@ -136,7 +136,7 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
   - tune the size and offset numbers if the band is crowded
 
   (check: screenshots in the Result, and the `Generation` rows for the fill: exactly 1 succeeded)
-- [ ] 8. Docs: the data model notes the fill engine (`fill-1`) and the overlay style. Close out with the Result, the lessons and AGENTS.md proposals.
+- [x] 8. Docs: the data model notes the fill engine (`fill-1`) and the overlay style. Close out with the Result, the lessons and AGENTS.md proposals.
 
 ## Files
 
@@ -190,4 +190,33 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
 
 ## Result
 
+Shipped as planned, with 0 migrations, in steps 1 to 8 (commits `682b76a` to this close-out). In a chat, Headline draws the user's words on the ad by a signed overlay, Resize shows 1:1 (centered), 4:5 (`g_auto`, exactly 816 × 1020) and 16:9, Make 16:9 runs one `b_gen_fill` per image and stores it, and Download gives a JPG named like `admuse-instagram-built-for-rain-variation-1-v1-4x5.jpg`.
+
+**End to end (step 7)**, as the test user "Dev" in the "Instagram "Built for rain"" chat, at 1440 px:
+
+- A headline with a comma and an accent ("Café, rain or shine") was drawn on 4:5 and 1:1.
+- Make 16:9 was pressed in two tabs at once. That gave **exactly 1 `fill169` message and 1 job**. The job succeeded in 10.8 s (`b_gen_fill:seed_447760,c_pad,w_1820,h_1024`), and `generations/<id>` was saved at 1820 × 1024, authenticated, with the source as its parent.
+- Changing the headline to "Built for rain, again" redrew 16:9 from the stored fill, and no new job ran.
+- The downloads:
+  - 4:5 is 816 × 1020 (127 KB), 1:1 is 816 × 816 (105 KB), and 16:9 is 1820 × 1024 (190 KB). All are `image/jpeg` attachments with readable names.
+  - `format=2:1` answers 400, and a missing asset answers 404.
+- Screenshots: the 1440, 1024 and 390 px studio, with the headline editor and chips open, show no overflow. The `/design-system` panel shows the editor, the error, and Make 16:9 ready, busy, making and failed.
+
+**Differed from the plan:**
+
+- **Signing.** Plan 08's note said `l_text` is "signed as sent". That holds for a built-in font. A Google font name (`Chakra%20Petch@google`) signed as sent answers 401, and signing over the decoded path works for every layer tried. `signedEffectUrl` became `signedEncodedUrl` and signs every presentation URL. `check:effects` keeps proving both forms.
+- **The shadow.** Cloudinary trims a text layer to its letters and clipped `e_shadow` to that box, which left hard edges. A transparent border (`bo_<room>px_solid_rgb:00000000`) before the shadow fixes it, and the border comes off the bottom offset.
+- **The action row** is a 2 × 2 grid at every width. Four labeled buttons in one row overflowed the preview by 52 px at 1440 and 95 px at 1024.
+
+**Seen, not changed:**
+
+- On the e2e ad, GPT put the yellow pedestal in the "plain" bottom band, so the white headline sits on yellow. It stays readable with the shadow, but contrast is lower.
+- That ad's 1:1 clips its drawn headline at the top. It was made before brief-2, and plan 07 recorded the same clip.
+
+**Spent:** 1 real generative fill (50 Cloudinary transformations, plus 1 derived image and 1 upload) out of a budget of 2. There was no Image Generation. The `check:effects` runs used about 13 standard derived images each, and the shadow and signing probes about 12 more. The test user's ad keeps the headline "Built for rain, again".
+
+**One prompt that would have done this in one pass:** "Add Headline, Resize and Download to the preview. Store the headline only on Asset.headline and draw it per request with a signed l_text in Chakra Petch@google (white, a shadow with a transparent border for room, wrapped with c_fit, double-encoded text, bottom band, sized from the ad's width), signed over the decoded path. Make 4:5 `c_fill,g_auto` at an exact 4:5 and keep 1:1 centered. Make 16:9 a b_gen_fill effect job, once per image through the existing fill169 index, with a repeat returning the existing fill before the busy check, and fills refused as a source. Download a JPG q_90 through fl_attachment with a name from the chat title and version. Prove it with check:brief, check:effects and check:edits at 0 AI, then 1 real fill."
+
 ## What we learned
+
+Derive cheap, store expensive works only when the line between the two is a fact the system enforces. Here a unique partial index makes "one fill per image" true however many people press, and the overlay is rebuilt from one mutable column, so changing it never reruns the 50-credit fill. The surprises were all at Cloudinary's edges (which form it signs, how it trims a text layer), and each was cheap to find because a free check against the real account ran before any money was spent.

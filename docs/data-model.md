@@ -1,6 +1,6 @@
 # AdMuse data model
 
-Status: built (design session and plan 04, 23 Dec 2026; `ProductRead` and the saved prompt added by plan 07's migration `20261225T0551_art_direction`; plan 08's edits and versions needed no change; `Workspace` and `workspaceId` on every chat table added by plan 09's migration `20261228T0545_teams`, approved with the user). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
+Status: built (design session and plan 04, 23 Dec 2026; `ProductRead` and the saved prompt added by plan 07's migration `20261225T0551_art_direction`; plan 08's edits and versions and plan 10's headline, resize and download needed no change; `Workspace` and `workspaceId` on every chat table added by plan 09's migration `20261228T0545_teams`, approved with the user). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
 
 Change this model only with the user, and with a migration (AGENTS.md).
 
@@ -160,7 +160,7 @@ One row per prompt or pill press. Every paid action is a message (Generate, Edit
 - `id` uuid. `workspaceId`, `chatId`, with a composite foreign key (`chatId`, `workspaceId`) → Chat (cascade), so a message is always in its chat's workspace (23503 otherwise). `userId` → User (`NO ACTION`): who sent it, shown on the prompt in team chats.
 - `kind` enum: `generate`, `edit`, `background`, `remove`, `fill169`.
 - `prompt` text, at most 500 characters. A check per kind: `edit` and `remove` need a prompt, `generate` and `background` may have one, and `fill169` has none. **Changed in plan 07:** a `generate` prompt may be null (the user typed nothing, and the ad is art directed from the photo), and no prompt may be blank (`message_prompt_not_blank`).
-- `sourceAssetId` → Asset in the same chat, required. Generate acts on the upload, and every other kind acts on a result. `queueEdit` checks that the source is a `generated` Asset of the user in that chat, since the foreign key alone would also allow the upload (plan 08).
+- `sourceAssetId` → Asset in the same chat, required. Generate acts on the upload, and every other kind acts on a result. `queueEdit` and `queueFill` check that the source is a `generated` Asset of the workspace in that chat and not a 16:9 fill, since the foreign key alone would also allow the upload or a fill (plans 08 and 10).
 - `variationCount` smallint, 1 to 4, and exactly 1 unless the kind is `generate`.
 - `idempotencyKey` text, unique (`userId`, `idempotencyKey`): one key per press, made by the composer, so a key stays per person in a team. `createdAt`.
 - Unique partial (`sourceAssetId`) where `kind = 'fill169'`: Make 16:9 runs once per image. A failed fill is retried inside the same message, so the index never blocks a retry.
@@ -178,7 +178,7 @@ One row per prompt or pill press. Every paid action is a message (Generate, Edit
 - `providerTaskId` text, nullable: Cloudinary's async task.
 - `errorCode` text, from a fixed list (`timeout`, `provider_refused`, `no_result`, `temporary_image`, …), and `errorMessage` text, at most 500 characters. The raw provider response goes to logs, not the table.
 - `providerPrompt` text (at most 4000 characters) and `promptTemplate` text, both null or both set (plan 07). The exact prompt sent to the provider and the template version that built it (`brief-1`). They're written by compare and set while the job is `running`, before the start, so they're never set on a queued job. Jobs from before plan 07 have neither.
-- For Background and Remove (plan 08), `providerPrompt` holds the exact effect transformation (like `e_gen_remove:prompt_the%20shadow;remove-shadow_true`), `promptTemplate` is `background-1` or `remove-1`, and `providerTaskId` stays null, because an effect has no task. For Edit the template is `edit-1`.
+- For Background and Remove (plan 08), `providerPrompt` holds the exact effect transformation (like `e_gen_remove:prompt_the%20shadow;remove-shadow_true`), `promptTemplate` is `background-1` or `remove-1`, and `providerTaskId` stays null, because an effect has no task. For Edit the template is `edit-1`. Make 16:9 (plan 10) is an effect too: `b_gen_fill:seed_<n>,c_pad,w_<W>,h_<H>` (the source's height and 16:9 of it, a seed per job), template `fill-1`.
 - `createdAt`, `startedAt`, `finishedAt`. There is no refund column, because a refund is a `CreditEntry`.
 - Checks: `startedAt` is null while queued. `finishedAt` is set exactly when the job has succeeded or failed. The error fields are set only when failed.
 - Indexes: (`messageId`, `workspaceId`) for polling, which Prisma creates for the composite foreign key (so there's no separate `messageId` index), and partial (`status`, `startedAt`) where queued or running, for the sweeper.
@@ -192,7 +192,7 @@ Every image: the uploaded product photo and every AI result.
 - `generationId` → Generation, unique, set exactly when `kind = 'generated'` (a check).
 - `parentId` → Asset in the same chat. It is null exactly for the upload. For a result, it is the image its message acted on, so every chat is a tree rooted at its product photo, and the tree may branch.
 - Cloudinary fields: `publicId` (unique), `cloudinaryAssetId` (unique, because Image Generation refers to the photo by it), `version` (for signed URLs), `width` and `height` (more than 0), `format` (`jpg`, `png` or `webp`), `bytes` (at most 10 MB for uploads). `createdAt`.
-- `headline` text, 1 to 80 characters, nullable, drawn in one house style by a signed overlay. It is presentation data and the only column that changes in place.
+- `headline` text, 1 to 80 characters, nullable, drawn in one house style by a signed overlay (plan 10, `headline-1`: white Chakra Petch 700 with a soft shadow, centered in the bottom band, the same pixel size in every format). It is presentation data and the only column that changes in place. Only a result that isn't a 16:9 fill has one: a fill is shown with its source's headline.
 - `originalFilename` text, at most 255 characters, set only on uploads.
 
 ### Usage (the fast counter)
@@ -242,7 +242,7 @@ What AI Vision saw in one uploaded photo, read once right after upload, before a
 The studio's view types are in `lib/data/types.ts`.
 
 - `ImageRef`: signed from `publicId` and `version`, with sizes from `width` and `height`. `alt` is built from the message prompt, or is "Product photo" for the upload.
-- `Asset`: `parentId` is the column. `fill169` is the result of that image's `fill169` message. A 16:9 download uses the fill's pixels with the headline of the image the user picked.
+- `Asset`: `parentId` and `headline` are columns. `views` holds a signed preview URL per format with the crop (1:1 centered, 4:5 `g_auto`) and the headline, where 16:9 is the stored result of the image's `fill169` message, null until it succeeds. `fill` is that message and its newest job's status (plan 10). A 16:9 download uses the fill's pixels with the headline of the image the user picked, and every download is named from the chat title, variation, version and format.
 - `Generation`: `id`, `status` and `finishedAt` are columns. `asset` comes through `Asset.generationId`. `refunded` is true when a `refund` CreditEntry exists for the job.
 - `Message`: its columns, and `generations` is the newest job in each slot. `senderId` is its `userId`, and in a team chat `sender` holds Clerk's first name and photo ("You" for the viewer, "Teammate" when Clerk doesn't answer in 3 s, "Former member" when Clerk no longer knows the id), read on each chat load by `lib/clerk/people.ts` (plan 09).
 - `MessageStatus` (the poll): the message id with the `id` and `status` of the newest job in each slot.
