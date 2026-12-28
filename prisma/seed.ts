@@ -14,7 +14,10 @@
  *   files in public/studio-samples by their last segment (lib/data/images.ts). The
  *   owner is in every unique column (ids, public ids, asset ids), so accounts never collide.
  * - One extra chat belongs to user_dev_other, a made-up id nobody can sign in as,
- *   so a foreign id can be tested for the 404.
+ *   so a foreign id can be tested for the 404. One more is in that user's made-up team,
+ *   org_dev_other, so a foreign team's chat can be tested for the 404 too (plan 09).
+ * - Every sample is in a workspace: the owner's Personal (its id is the owner's), unless
+ *   it names a team.
  * - Queued and running jobs resolve to failed once the chat is opened (or npm run sweep
  *   runs): recovery fails dev sample jobs without calling Cloudinary (plan 06).
  */
@@ -25,6 +28,7 @@ import { join } from "node:path";
 import { db } from "./db";
 
 const OTHER_USER_ID = "user_dev_other";
+const OTHER_TEAM_ID = "org_dev_other";
 const minute = 60 * 1000;
 const day = 24 * 60 * minute;
 
@@ -47,6 +51,8 @@ type Job = { status: Status; finishedAfterMs?: number; result?: File };
 type SampleChat = {
   key: string;
   owner: string;
+  /** The team it belongs to; the owner's Personal workspace when absent. */
+  workspace?: string;
   title: string;
   product: File;
   agoMs: number;
@@ -121,6 +127,16 @@ function sampleChats(userId: string): SampleChat[] {
       prompt: "Not yours.",
       jobs: [{ status: "running" }, { status: "succeeded", finishedAfterMs: minute, result: files.perfume1 }],
     },
+    {
+      key: "other-team",
+      owner: OTHER_USER_ID,
+      workspace: OTHER_TEAM_ID,
+      title: "Another team's chat",
+      product: files.coffee,
+      agoMs: 20 * minute,
+      prompt: "Not your team.",
+      jobs: [{ status: "succeeded", finishedAfterMs: minute, result: files.perfume2 }],
+    },
   ];
 }
 
@@ -153,6 +169,7 @@ function assetFields(owner: string, chatKey: string, file: File) {
 /** Writes one chat in one transaction. Returns false when it already existed. */
 async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
   const owner = sample.owner;
+  const workspaceId = sample.workspace ?? owner;
   const id = (key: string) => seedId(owner, `${sample.key}:${key}`);
   const chatId = id("chat");
 
@@ -160,6 +177,8 @@ async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
     if (await tx.orm.public.Chat.first({ id: chatId })) return false;
 
     await tx.execute(tx.raw.sql`INSERT INTO "User" ("id") VALUES (${owner}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
+    const kind = workspaceId === owner ? "personal" : "team";
+    await tx.execute(tx.raw.sql`INSERT INTO "Workspace" ("id", "kind") VALUES (${workspaceId}, ${kind}) ON CONFLICT ("id") DO NOTHING`.affectedCount().build());
 
     const sentAt = new Date(now.getTime() - sample.agoMs);
     const finishTimes = sample.jobs.map((job) =>
@@ -167,11 +186,12 @@ async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
     );
     const lastActivityAt = new Date(Math.max(sentAt.getTime(), ...finishTimes.map((t) => t?.getTime() ?? 0)));
 
-    await tx.orm.public.Chat.create({ id: chatId, userId: owner, title: sample.title, createdAt: sentAt, lastActivityAt });
+    await tx.orm.public.Chat.create({ id: chatId, workspaceId, userId: owner, title: sample.title, createdAt: sentAt, lastActivityAt });
 
     const uploadId = id("upload");
     await tx.orm.public.Asset.create({
       id: uploadId,
+      workspaceId,
       userId: owner,
       chatId,
       kind: "upload",
@@ -183,6 +203,7 @@ async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
     const messageId = id("message");
     await tx.orm.public.Message.create({
       id: messageId,
+      workspaceId,
       userId: owner,
       chatId,
       kind: "generate",
@@ -203,6 +224,7 @@ async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
       const finishedAt = finishTimes[index];
       await tx.orm.public.Generation.create({
         id: generationId,
+        workspaceId,
         userId: owner,
         messageId,
         slot,
@@ -218,6 +240,7 @@ async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
 
       await tx.orm.public.CreditEntry.create({
         id: id(`charge:${slot}`),
+        workspaceId,
         userId: owner,
         periodStart: period,
         reason: "charge",
@@ -230,6 +253,7 @@ async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
       if (job.status === "failed") {
         await tx.orm.public.CreditEntry.create({
           id: id(`refund:${slot}`),
+          workspaceId,
           userId: owner,
           periodStart: period,
           reason: "refund",
@@ -244,6 +268,7 @@ async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
         const resultId = id(`result:${slot}`);
         await tx.orm.public.Asset.create({
           id: resultId,
+          workspaceId,
           userId: owner,
           chatId,
           kind: "generated",
@@ -258,14 +283,14 @@ async function seedChat(sample: SampleChat, now: Date): Promise<boolean> {
 
     const selectedAssetId = sample.selectedSlot ? resultIds[sample.selectedSlot] : undefined;
     if (selectedAssetId) {
-      await tx.orm.public.Chat.where({ id: chatId, userId: owner }).updateFirst({ selectedAssetId });
+      await tx.orm.public.Chat.where({ id: chatId, workspaceId }).updateFirst({ selectedAssetId });
     }
 
     if (used !== 0) {
       await tx.execute(
         tx.raw.sql`
-          INSERT INTO "Usage" ("userId", "periodStart", "used") VALUES (${owner}, ${period}::date, ${used})
-          ON CONFLICT ("userId", "periodStart") DO UPDATE SET "used" = "Usage"."used" + excluded."used"
+          INSERT INTO "Usage" ("workspaceId", "periodStart", "used") VALUES (${workspaceId}, ${period}::date, ${used})
+          ON CONFLICT ("workspaceId", "periodStart") DO UPDATE SET "used" = "Usage"."used" + excluded."used"
         `
           .affectedCount()
           .build(),
@@ -291,7 +316,7 @@ async function main() {
 
   for (const sample of sampleChats(userId)) {
     const created = await seedChat(sample, now);
-    console.log(`${created ? "created" : "skipped (exists)"}  ${sample.owner}  ${sample.title}`);
+    console.log(`${created ? "created" : "skipped (exists)"}  ${sample.workspace ?? sample.owner}  ${sample.title}`);
   }
 }
 
