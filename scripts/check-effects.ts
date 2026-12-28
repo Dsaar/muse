@@ -6,20 +6,25 @@
  * percent-encoded text inside a signed text layer (signed as sent), an effect prompt
  * signed over its decoded form (the encoded signature is refused), Cloudinary uploading from our own
  * signed URL into an authenticated asset, a repeat upload with overwrite=false changing
- * nothing, and X-Cld-Error being read as a failure. Each check prints ✅ or ❌, and any ❌
- * exits 1.
+ * nothing, and X-Cld-Error being read as a failure. Plan 10 adds the headline overlay
+ * (Chakra Petch from Google Fonts, double-encoded text, a shadow), a tampered signature on
+ * it, the format crops at their exact sizes, and the named JPG download. Each check prints
+ * ✅ or ❌, and any ❌ exits 1. The headline images are saved to a temp folder for a look.
  *
- * Costs: 1 fixture upload, 2 uploads from a URL, and about 6 standard derived images.
+ * Costs: 1 fixture upload, 2 uploads from a URL, and about 13 standard derived images.
  * Every image it makes is deleted, even when a check fails.
  */
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { downloadDelivery, downloadName, formatFrame, presentation } from "../lib/actions/presentation";
 import { checkEffect, effectUrl, saveEffect } from "../lib/cloudinary/effects";
 import { findAs, resultPublicId } from "../lib/cloudinary/generation";
 import { deliveryGet, unixSeconds, uploadApiPost } from "../lib/cloudinary/http";
 import { destroyImage } from "../lib/cloudinary/uploads";
-import { signedImageUrl } from "../lib/cloudinary/urls";
+import { signedEncodedUrl, signedImageUrl } from "../lib/cloudinary/urls";
 
 const FOLDER = "checks";
 
@@ -118,6 +123,57 @@ async function main() {
     );
     const bad = await checkEffect(source, "w_abc");
     report(bad.kind === "failed", "   A malformed transformation fails with X-Cld-Error", bad.kind === "failed" ? bad.message : bad.kind);
+
+    // f. Plan 10: the headline overlay, drawn by a signed URL. Saved locally to look at.
+    const look = await mkdtemp(join(tmpdir(), "admuse-headline-"));
+    const size = { width: source.width, height: source.height };
+    for (const [file, format, headline] of [
+      ["headline-4x5.jpg", "4:5", "Café, 50% off / it's (new)!"],
+      ["headline-1x1.jpg", "1:1", "“Small batch” — since 1998… & more"],
+    ] as const) {
+      const { transformation } = presentation(format, size, headline, size.width);
+      const url = signedEncodedUrl(source, `${transformation}/f_jpg/q_90`);
+      const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (response.ok) await writeFile(join(look, file), bytes);
+      report(
+        response.status === 200 && response.headers.get("content-type") === "image/jpeg",
+        `f. A signed headline overlay in Chakra Petch draws (${format}, ${JSON.stringify(headline)})`,
+        `HTTP ${response.status} ${response.headers.get("x-cld-error") ?? ""} ${response.ok ? join(look, file) : ""}`,
+      );
+    }
+    const overlay = presentation("4:5", size, "Built for rain", size.width).transformation;
+    // Signed as sent, the Google font name (Chakra%20Petch) is refused: why presentation URLs sign the decoded path.
+    const asSent = await deliveryGet(signedImageUrl(source, overlay), 30_000);
+    report(asSent.status === 401, "   Signed as sent, a Google font layer is refused (why these sign the decoded path)", `HTTP ${asSent.status} ${asSent.error ?? ""}`);
+    const overlayUrl = signedEncodedUrl(source, overlay);
+    const tampered = overlayUrl.replace(/\/s--([^/]{8})--\//, (_, sig: string) => `/s--${sig[0] === "A" ? "B" : "A"}${sig.slice(1)}--/`);
+    const tamperedAnswer = await deliveryGet(tampered, 30_000);
+    report(tamperedAnswer.status === 401, "   A tampered signature on a headline URL is refused", `HTTP ${tamperedAnswer.status}`);
+
+    // g. The format crops come out at exactly the frame formatFrame promises (fl_getinfo answers JSON).
+    for (const format of ["4:5", "1:1"] as const) {
+      const frame = formatFrame(format, size);
+      const response = await fetch(signedImageUrl(source, `${frame.crop}/fl_getinfo`), { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+      const info = response.ok ? ((await response.json()) as { output?: { width?: number; height?: number } }) : null;
+      report(
+        info?.output?.width === frame.width && info?.output?.height === frame.height,
+        `g. The ${format} crop (${frame.crop}) comes out at ${frame.width}×${frame.height}`,
+        `HTTP ${response.status} ${response.headers.get("x-cld-error") ?? ""} output ${info?.output?.width}×${info?.output?.height}`,
+      );
+    }
+
+    // h. The download: a JPG at q_90, named by fl_attachment.
+    const name = downloadName({ title: "Crème brûlée, été!", variation: 1, version: 2, format: "4:5" });
+    const downloadUrl = signedEncodedUrl(source, `${presentation("4:5", size, "Built for rain", size.width).transformation}/${downloadDelivery(name)}`);
+    const download = await fetch(downloadUrl, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+    await download.body?.cancel().catch(() => undefined);
+    const disposition = download.headers.get("content-disposition") ?? "";
+    report(
+      download.status === 200 && download.headers.get("content-type") === "image/jpeg" && disposition.startsWith("attachment") && disposition.includes(`filename="${name}.jpg"`),
+      "h. The download is a JPG attachment with a readable name",
+      `HTTP ${download.status} ${download.headers.get("content-type")} ${disposition}`,
+    );
   } finally {
     for (const item of made) await destroyImage(item.publicId, item.type).catch(() => "error");
     const left = await Promise.all(made.map((item) => findAs(item.type, item.publicId)));

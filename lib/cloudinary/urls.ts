@@ -17,13 +17,15 @@ export function signedImageUrl(image: DeliverableImage, transformation: string):
 }
 
 /**
- * A signed URL for a generative effect whose prompt is percent-encoded, like
- * "e_gen_remove:prompt_the%20shadow". Cloudinary checks these signatures over the
- * decoded path, so the signature covers "prompt_the shadow" while the URL carries
- * "%20" (found in plan 08: the encoded signature answers 401 "Unauthenticated access").
- * Text layers differ: l_text is signed as sent (check:effects proves both).
+ * A signed URL for a transformation that carries percent-encoded text: an effect prompt
+ * like "e_gen_remove:prompt_the%20shadow" (plan 08), or a headline layer in a Google font
+ * like "l_text:Chakra%20Petch@google_61_700_center:Built%2520for%2520rain" (plan 10).
+ * Cloudinary checks these signatures over the path decoded once, so the signature covers
+ * "prompt_the shadow" while the URL carries "%20". Signed as sent, both answer 401
+ * "Unauthenticated access". Plain l_text in a built-in font verifies either way, so
+ * decoded is the one rule (check:effects proves each case).
  */
-export function signedEffectUrl(image: DeliverableImage, transformation: string): string {
+export function signedEncodedUrl(image: DeliverableImage, transformation: string): string {
   const path = `${transformation}/v${image.version}/${image.publicId}.${image.format}`;
   const { cloudName } = cloudinaryConfig();
   return `https://res.cloudinary.com/${cloudName}/image/authenticated/s--${signDeliveryPath(decodeURIComponent(path))}--/${path}`;

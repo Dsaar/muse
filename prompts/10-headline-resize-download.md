@@ -63,7 +63,7 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
   - 4:5: `c_fill,g_auto,w_816,h_1020` (computed from the stored size).
   - 1:1: `c_crop,g_center,w_816,h_816`.
   - 16:9: no crop (the fill is already 16:9).
-  - Headline: `co_white,c_fit,w_<wrap>,l_text:Chakra%20Petch@google_<size>_700_center:<double-encoded text>/e_shadow:<strength>,co_black,x_0,y_<n>/fl_layer_apply,g_south,y_<offset>`. If step 2 shows `e_shadow` doesn't apply to a text layer, the fallback is `e_outline:outer:<width>:<blur>` with `co_black` at low opacity.
+  - Headline: `co_white,c_fit,w_<wrap>,l_text:Chakra%20Petch@google_<size>_700_center:<double-encoded text>/bo_<room>px_solid_rgb:00000000/e_shadow:60,co_black,x_0,y_<n>/fl_layer_apply,g_south,y_<offset − room>`. The transparent border was added in step 2: Cloudinary trims a text layer to its letters and clipped the shadow to that box. Every presentation URL is signed over its decoded path (`signedEncodedUrl`, renamed from `signedEffectUrl`), because step 2 found that a Google font name (`Chakra%20Petch`) signed as sent answers 401.
   - Fill: `b_gen_fill:seed_<1..999999>,c_pad,w_<round(H·16/9)>,h_<H>`.
 - **Invariants:**
   1. Ownership: the action, the queue and the route filter by the session's workspace, and other workspaces get 404 or "not found".
@@ -102,7 +102,7 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
 ## Steps
 
 - [x] 1. Presentation builders in `lib/actions/presentation.ts`: `formatCrop`, `headlineLayer` (sizes, wrap, double encoding), `cleanHeadline` (the zod rule), `downloadName`, and `fillEffect` (`fill-1`) in `lib/actions/fill.ts`. `check:brief` pins each output for sample inputs (short, long, and `, / % ' é` text; an emoji and Cyrillic refused; a unicode title and an empty title). (check: `npm run check:brief` ✅, 0 spent)
-- [ ] 2. Prove the mechanics on the real account, with no AI, in `check:effects`, on the fixture:
+- [x] 2. Prove the mechanics on the real account, with no AI, in `check:effects`, on the fixture:
   - a signed headline overlay in `Chakra Petch@google` with `, / %` and an accent answers 200, and the shadow is visible (the image is saved for a look)
   - a wrong signature on it is 401
   - the 4:5 smart crop answers 200 at exactly 4:5 (`fl_getinfo`)
@@ -182,7 +182,7 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
 
 ## Risks and open questions
 
-- **`e_shadow` on a text layer** isn't shown in the docs. Step 2 proves it for free, and the fallback is `e_outline`.
+- **`e_shadow` on a text layer** isn't shown in the docs. Step 2 proved it works, once a transparent border gives it room.
 - **`g_auto` cost.** The skill lists no surcharge for image `g_auto`. Check the account's transformation count after step 2.
 - **The bottom band is only "mostly plain."** Plan 07 found GPT treats layout as a loose hint, so on some ads the overlay may touch the product or the drawn headline. Step 7 looks at real ads, and the size and offset numbers are one constant each.
 - **NSFW blur** on a fill is stored as a success, and there's no "redo" for a succeeded fill. A later plan could allow one paid redo.

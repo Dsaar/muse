@@ -74,17 +74,23 @@ export function encodeLayerText(text: string): string {
  * shadow, in the bottom band the brief keeps plain. Every size is a share of `unit`, the
  * ad's own width, so the headline has the same pixel size and offset in every format.
  * Longer headlines get a smaller size, so they fit the band in two lines at most.
+ *
+ * Cloudinary trims a text layer tight to its letters and clips the shadow to that box, so
+ * a transparent border first gives the shadow room (seen in plan 10 step 2). The border
+ * grows the layer, so it comes off the offset from the bottom.
  */
 export function headlineLayer(headline: string, unit: number): string {
   const share = headline.length <= 24 ? 0.075 : headline.length <= 48 ? 0.06 : 0.048;
   const size = Math.round(unit * share);
   const wrap = Math.round(unit * 0.84);
   const offset = Math.round(unit * 0.055);
+  const room = Math.max(8, Math.round(size * 0.4));
   const drop = Math.max(2, Math.round(size * 0.06));
   return [
     `co_white,c_fit,w_${wrap},l_text:Chakra%20Petch@google_${size}_700_center:${encodeLayerText(headline)}`,
-    `e_shadow:50,co_black,x_0,y_${drop}`,
-    `fl_layer_apply,g_south,y_${offset}`,
+    `bo_${room}px_solid_rgb:00000000`,
+    `e_shadow:60,co_black,x_0,y_${drop}`,
+    `fl_layer_apply,g_south,y_${Math.max(0, offset - room)}`,
   ].join("/");
 }
 

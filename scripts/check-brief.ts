@@ -21,7 +21,7 @@ import { parseFacts, type ProductFacts } from "../lib/cloudinary/vision";
 /** The sha256 of the four sample briefs below, for the template it names. */
 const SNAPSHOT = { template: "brief-2", sha256: "03bc420d21141aeaef146d0c18e6d11eb65a2d11a97184b0bec5c6f9142e5246" };
 /** The sha256 of the sample presentations, download names and fill in section 11 (plan 10), for the versions it names. */
-const PRESENTATION_SNAPSHOT = { versions: "headline-1|fill-1", sha256: "265f6b56b9fb8fc05855b9e391450f6c4a18e7dc6c8632e9b23cf363f671e2f6" };
+const PRESENTATION_SNAPSHOT = { versions: "headline-1|fill-1", sha256: "8ad019ad8ceca9192fe754f7eedde14756d44b0126424167afffb09190a6a0c2" };
 /** The sha256 of the sample edit prompts and effect transformations in section 9, for the templates it names. */
 const PILLS_SNAPSHOT = { templates: "edit-1|background-1|remove-1", sha256: "246152f1a050cabbcbeac4a9f5edcb9d1a890b9fe37aac366e4f06c4c72a2c18" };
 
@@ -222,8 +222,8 @@ const bare = presentation("16:9", { width: 1820, height: 1024 }, null, AD.width)
 const filled = presentation("16:9", { width: 1820, height: 1024 }, "Built for rain", AD.width);
 report(
   short.transformation ===
-    "c_fill,g_auto,w_816,h_1020/co_white,c_fit,w_685,l_text:Chakra%20Petch@google_61_700_center:Built%2520for%2520rain/e_shadow:50,co_black,x_0,y_4/fl_layer_apply,g_south,y_45",
-  "   A short headline: crop, then white Chakra Petch 61 px wrapped at 685, shadow, 45 px from the bottom",
+    "c_fill,g_auto,w_816,h_1020/co_white,c_fit,w_685,l_text:Chakra%20Petch@google_61_700_center:Built%2520for%2520rain/bo_24px_solid_rgb:00000000/e_shadow:60,co_black,x_0,y_4/fl_layer_apply,g_south,y_21",
+  "   A short headline: crop, white Chakra Petch 61 px wrapped at 685, room for the shadow, then 45 px from the bottom",
   short.transformation,
 );
 report(long.transformation.includes("@google_39_700_center:") && long.transformation.startsWith("c_crop,g_center,w_816,h_816/"), "   A long headline is smaller (39 px)", long.transformation.slice(0, 90));
