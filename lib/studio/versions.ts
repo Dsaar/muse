@@ -40,3 +40,32 @@ export function versionLine(done: readonly Node[], selectedId: string | null): s
 export function versionLabel(variation: number, version: number): string {
   return `Variation ${variation} · V${version}`;
 }
+
+type TreeAsset = { id: string; kind: "upload" | "generated"; generationId: string | null; parentId: string | null };
+export type Lineage = { version: number; variation: number };
+
+/**
+ * Each image's place in its chat's tree (plan 08): the steps up through parentId to the
+ * Generate variation, which is V1, and that variation's slot. The product photo is V0 of
+ * variation 0. `slotOf` gives the slot of the job that made a result. Remembers what it
+ * has walked, so a whole chat costs one pass.
+ */
+export function lineageIn(assets: readonly TreeAsset[], slotOf: (generationId: string) => number | undefined): (asset: TreeAsset) => Lineage {
+  const byId = new Map(assets.map((asset) => [asset.id, asset]));
+  const known = new Map<string, Lineage>();
+  function lineageOf(asset: TreeAsset): Lineage {
+    const seen = known.get(asset.id);
+    if (seen) return seen;
+    const parent = asset.parentId ? byId.get(asset.parentId) : undefined;
+    let result: Lineage;
+    if (asset.kind === "upload" || !parent) result = { version: 0, variation: 0 };
+    else if (parent.kind === "upload") result = { version: 1, variation: (asset.generationId && slotOf(asset.generationId)) || 1 };
+    else {
+      const above = lineageOf(parent);
+      result = { version: above.version + 1, variation: above.variation };
+    }
+    known.set(asset.id, result);
+    return result;
+  }
+  return lineageOf;
+}

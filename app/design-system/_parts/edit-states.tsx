@@ -8,7 +8,7 @@ import type { EditKind } from "@/lib/studio/rules";
 
 // placeholder: cropped from design board
 const image = { src: "/design-system/perfume.jpg", width: 125, height: 130, alt: "Placeholder: a perfume bottle" };
-const version = (n: number): Asset => ({ id: `v${n}`, full: image, thumb: image, parentId: n > 1 ? `v${n - 1}` : null, version: n, variation: 1, fill169: null });
+const version = (n: number): Asset => ({ id: `v${n}`, full: image, thumb: image, parentId: n > 1 ? `v${n - 1}` : null, version: n, variation: 1, headline: null, views: { "1:1": image, "4:5": image, "16:9": null }, fill: null });
 const short = [1, 2, 3].map(version);
 const long = [1, 2, 3, 4, 5, 6, 7, 8].map(version);
 

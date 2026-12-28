@@ -21,9 +21,16 @@ export type Asset = {
   version: number;
   /** Which Generate variation this version grew from: the root's slot. 0 for the product photo. */
   variation: number;
-  /** The stored 16:9 generative fill, once someone has paid for it. */
-  fill169: ImageRef | null;
+  /** The headline drawn on every format and download by a signed overlay (plan 10), or null. */
+  headline: string | null;
+  /** The preview at each format, cropped and with the headline drawn. 16:9 is null until its fill has succeeded. */
+  views: Record<Format, ImageRef | null>;
+  /** The 16:9 fill's job, once someone has pressed Make 16:9 on this image (plan 10). */
+  fill: FillState | null;
 };
+
+/** Make 16:9 on one image: its one message and the newest job in it (a Retry replaces the failed one). */
+export type FillState = { messageId: string; generationId: string; status: GenerationStatus; refunded: boolean };
 
 /** The job statuses, in the only order they can move: queued, running, then succeeded or failed. */
 export type GenerationStatus = "queued" | "running" | "succeeded" | "failed";

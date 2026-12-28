@@ -16,9 +16,10 @@ import { io } from "next/cache";
 import { db } from "@/prisma/db";
 import { periodStart } from "@/lib/entitlements";
 import { planLimits } from "@/lib/plans";
-import { versionLabel } from "@/lib/studio/versions";
-import { assetImages } from "./images";
-import type { Asset, Chat, ChatSummary, Format, Generation, GenerationStatus, Message, MessageKind, MessageStatus, Usage } from "./types";
+import { downloadName } from "@/lib/actions/presentation";
+import { lineageIn, versionLabel } from "@/lib/studio/versions";
+import { assetImages, downloadUrl, formatViews } from "./images";
+import type { Asset, Chat, ChatSummary, FillState, Format, Generation, GenerationStatus, Message, MessageKind, MessageStatus, Usage } from "./types";
 
 type StoredAsset = {
   id: string;
@@ -30,6 +31,7 @@ type StoredAsset = {
   format: "jpg" | "png" | "webp";
   width: number;
   height: number;
+  headline: string | null;
 };
 
 type StoredGeneration = { id: string; slot: number; status: GenerationStatus; createdAt: Date; finishedAt: Date | null };
@@ -106,44 +108,37 @@ export async function getChat(workspaceId: string, chatId: string): Promise<Chat
 
   const assetByGeneration = new Map(chat.assets.filter((a) => a.generationId).map((a) => [a.generationId as string, a]));
 
-  const fillSourceToResult = new Map<string, StoredAsset>();
+  // Make 16:9 (plan 10): each image's one fill message, its newest job, and the stored fill once it succeeded.
+  const fills = new Map<string, { state: FillState; result: StoredAsset | null }>();
   for (const message of chat.messages) {
     if (message.kind !== "fill169") continue;
+    const newest = newestPerSlot(message.generations)[0];
+    if (!newest) continue;
     const succeeded = message.generations.find((g) => g.status === "succeeded");
-    const result = succeeded ? assetByGeneration.get(succeeded.id) : undefined;
-    if (result) fillSourceToResult.set(message.sourceAssetId, result);
+    fills.set(message.sourceAssetId, {
+      state: { messageId: message.id, generationId: newest.id, status: newest.status, refunded: newest.creditEntries > 0 },
+      result: (succeeded && assetByGeneration.get(succeeded.id)) || null,
+    });
   }
 
   // Versions (plan 08): the steps up through parentId to the Generate variation, which is V1.
   const assetById = new Map(chat.assets.map((asset) => [asset.id, asset]));
-  const lineage = new Map<string, { version: number; variation: number }>();
-  function lineageOf(stored: StoredAsset): { version: number; variation: number } {
-    const known = lineage.get(stored.id);
-    if (known) return known;
-    const parent = stored.parentId ? assetById.get(stored.parentId) : undefined;
-    let result: { version: number; variation: number };
-    if (stored.kind === "upload" || !parent) result = { version: 0, variation: 0 };
-    else if (parent.kind === "upload") result = { version: 1, variation: (stored.generationId && madeBy.get(stored.generationId)?.slot) || 1 };
-    else {
-      const above = lineageOf(parent);
-      result = { version: above.version + 1, variation: above.variation };
-    }
-    lineage.set(stored.id, result);
-    return result;
-  }
+  const lineageOf = lineageIn(chat.assets, (generationId) => madeBy.get(generationId)?.slot);
 
   function toAsset(stored: StoredAsset): Asset {
     const source = stored.generationId ? madeBy.get(stored.generationId) : undefined;
     const alt = source ? resultAlt(source.kind, source.prompt, source.slot) : "Product photo";
     const { full, thumb } = assetImages(stored, alt);
-    const fill = fillSourceToResult.get(stored.id);
+    const fill = fills.get(stored.id);
     return {
       id: stored.id,
       full,
       thumb,
       parentId: stored.parentId,
       ...lineageOf(stored),
-      fill169: fill ? assetImages(fill, `${alt}, 16:9`).full : null,
+      headline: stored.headline,
+      views: formatViews(stored, fill?.result ?? null, stored.headline, alt),
+      fill: fill?.state ?? null,
     };
   }
 
@@ -205,21 +200,34 @@ export async function getMessageStatus(workspaceId: string, messageId: string): 
 }
 
 /**
- * Where to download an asset in a format, or null when there's nothing to download.
- * Later: a signed Cloudinary attachment URL with the crop, made at click time.
- * Dev samples: the original file, uncropped.
+ * Where to download one of the workspace's results at a format (plan 10), or null when
+ * there's nothing to download: missing, another workspace's, in a deleted chat, a 16:9
+ * fill itself (it's downloaded as its source's 16:9), or 16:9 before the fill exists.
+ * The URL is signed at click time: the crop, the headline, a JPG at quality 90, and a
+ * readable name from the chat title and the version. Dev samples: the original file.
  */
 export async function getDownloadUrl(workspaceId: string, assetId: string, format: Format): Promise<string | null> {
   await io();
-  const asset = await db.orm.public.Asset.where({ id: assetId, workspaceId }).first();
+  const asset = await db.orm.public.Asset.where({ id: assetId, workspaceId, kind: "generated" }).first();
   if (!asset) return null;
-  if (format !== "16:9") return assetImages(asset, "").full.src;
-
-  const fill = await db.orm.public.Message.where({ workspaceId, sourceAssetId: assetId, kind: "fill169" })
-    .include("generations", (g) => g.where({ status: "succeeded" }).include("asset"))
+  const chat = await db.orm.public.Chat.where({ id: asset.chatId, workspaceId })
+    .where((c) => c.deletedAt.isNull())
+    .include("assets")
+    .include("messages", (m) => m.include("generations", (g) => g.select("id", "slot", "status")))
     .first();
-  const result = fill?.generations.find((g) => g.asset)?.asset;
-  return result ? assetImages(result, "").full.src : null;
+  if (!chat) return null;
+
+  const madeBy = new Map<string, { kind: MessageKind; slot: number }>();
+  for (const message of chat.messages) for (const generation of message.generations) madeBy.set(generation.id, { kind: message.kind, slot: generation.slot });
+  if (asset.generationId && madeBy.get(asset.generationId)?.kind === "fill169") return null;
+
+  const fillMessage = chat.messages.find((m) => m.kind === "fill169" && m.sourceAssetId === asset.id);
+  const fillJob = fillMessage?.generations.find((g) => g.status === "succeeded");
+  const fill = (fillJob && chat.assets.find((a) => a.generationId === fillJob.id)) || null;
+
+  const { version, variation } = lineageIn(chat.assets, (generationId) => madeBy.get(generationId)?.slot)(asset);
+  const name = downloadName({ title: chat.title, variation, version, format });
+  return downloadUrl(asset, fill, asset.headline, format, name);
 }
 
 /** The workspace's generations used this period: charges minus refunds, kept in Usage by the same transactions. A team's pool is its own. */

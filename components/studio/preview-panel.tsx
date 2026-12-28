@@ -85,7 +85,7 @@ export function PreviewPanel({
   anchorRef,
   className,
 }: PreviewPanelProps) {
-  const image = asset ? (format === "16:9" ? asset.fill169 : asset.full) : null;
+  const image = asset ? asset.views[format] : null;
   const canDownload = image !== null;
 
   let content: React.ReactNode;
