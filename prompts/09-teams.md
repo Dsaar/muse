@@ -1,6 +1,6 @@
 # 09 · Teams (Clerk Organizations): create, invite, accept, switch, shared chats
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -121,7 +121,7 @@ Defaults picked (change any before approving):
 - [x] 8. **Sender on each prompt.** `lib/clerk/people.ts` (`senderProfiles`, timeout, zod, degrade), `sender` on `Message` in `lib/data/types.ts`, `MessageBubble` takes an optional sender and shows photo, name and "You", `img.clerk.com` in `next.config.ts`. (check: a team chat with two senders shows both names. With the Clerk key broken on purpose in a one off run, the chat loads with "Teammate".)
 - [x] 9. **Design system.** The switcher placeholder, and team turns (you, teammate, unknown) on `/design-system`. (check: page renders in dev.)
 - [x] 10. **End to end** in the browser with two `+clerk_test` users (code 424242): A creates "Check team", invites B, B accepts from the switcher, A makes a chat in the team, B sees it and sends one prompt (**2 real generations, ask first**), both see "You" and the other's name. B switches to Personal: the team chat URL is a 404 and the sidebar shows B's own chats. A's old chats are all in A's Personal. (check: screenshots and the job rows.)
-- [ ] 11. **Docs.** `docs/data-model.md` (Workspace, the keys, the new ownership rule, author links), then close-out with proposed AGENTS.md lines. (check: you approve the AGENTS.md edits.)
+- [x] 11. **Docs.** `docs/data-model.md` (Workspace, the keys, the new ownership rule, author links), then close-out with proposed AGENTS.md lines. (check: you approve the AGENTS.md edits.)
 
 ## Files
 
@@ -161,4 +161,21 @@ Defaults picked (change any before approving):
 
 ## Result
 
+Shipped as planned. A user creates a team, invites people, accepts invitations and switches between Personal and teams from Clerk's switcher beside the account menu. The studio shows only the open workspace's chats and credits. Teammates continue each other's chats, and each prompt in a team chat shows who sent it. Every other workspace's chat, poll and download is a 404. All 15 existing chats stayed in their owners' Personal workspaces.
+
+Evidence: `check:teams` 9/9 (a cross workspace row refused with 23503, two teammates racing queue one prompt), `check:jobs` 17/17, `check:edits` 10/10, `check:uploads` 14/14, `check:auth`, `check:brief`, lint, typecheck and build. In the browser, Dev created "Check team", invited Ben from Manage team, and Ben joined from the switcher's invitation. Ben's prompt made 2 real variations in 35 s, its jobs and images are in the team's workspace with Ben as `userId`, and Dev sees "Ben" on it. A Personal chat URL with the team open, and the team chat from Personal, both show "Chat not found".
+
+How it differed from the plan, and why:
+
+- **The migration needed three hand fixes.** The planner dropped `Usage.userId` before the backfill that copies it, it didn't see the author keys change from `CASCADE` to `NO ACTION` (`Chat`, `Generation`, `CreditEntry`), and the Workspace rows had to exist before their keys. `migration.ts` was reordered and filled with raw SQL data transforms (``raw.sql`…`.returnsRow({…}).build()`` for a check, `.affectedCount().build()` for a run), then the SQL was read before applying.
+- **Every existing account already had a team.** Clerk auto-created one per user on 22 Dec, while the instance was on Membership required, and sessions opened in it. With your approval the three ("Example", "Daniel's Organization", "David's Organization") were deleted. None held AdMuse data.
+- **The header needed room.** The switcher made the header wrap at 390 px and overflow at 768 and 1024 px. On phones and from 768 to 1023 px the gaps tighten, the switcher is a round mark below 1024 px, and the word "credits" shows from 1280 px. The page still overflows by 63 px at 768 px. That was already the case before this plan (the preview panel), and it's left as a follow-up.
+- **Clerk's `elements` accept any key**, so a misspelled one would silently do nothing. Every key used was checked against the real `cl-` classes in the browser.
+- **Small additions.** Unknown senders show the person icon, not a misleading initial (a `known` flag on `Sender`). A photo that already opened a chat in another workspace asks for a new upload instead of failing. Clerk shows an invite step right after creating a team, which reads "Invite people".
+- **Two of Clerk's strings still say "organization"** ("Open organization switcher" as the trigger's accessible name, and the profile's own body copy such as "Leave organization" descriptions), because they're Clerk's defaults beyond the keys localized here.
+
+The prompt that would have produced this in one pass: "Add teams with Clerk Organizations (Membership optional, default roles): Clerk's OrganizationSwitcher beside the account menu, the session's `orgId ?? userId` as a `workspaceId` on every chat table with composite keys, author links `NO ACTION`, usage per workspace, sender names from Clerk on team prompts, existing data moved to Personal, and delete any orgs Clerk auto-created."
+
 ## What we learned
+
+Tenancy is safest as one key the server reads from the session and never from the request, carried on every row and enforced by composite foreign keys, so a cross workspace row can't even be written. Keeping "where it lives" (`workspaceId`) apart from "who did it" (`userId`), with author links that don't cascade, means people can come, go or be deleted without taking shared work with them.
