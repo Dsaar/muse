@@ -110,7 +110,7 @@ Defaults picked (change any before approving):
 - [x] 3. **Session.** `requireWorkspace()` in `lib/auth.ts`, and `check:auth` accepts it as the first line. (check: `npm run check:auth`.)
 - [x] 4. **Data, jobs, actions and routes** switch to `workspaceId`: `lib/data/studio.ts`, `lib/data/chats.ts`, `lib/jobs/queue.ts`, `run.ts`, `recover.ts`, `lib/data/product-reads.ts` (lookup by the uploader), `app/studio/actions.ts`, both route handlers, the layout, the header, `scripts/sweep.ts`. `getUsage(workspaceId)`. (check: `npm run typecheck`, `npm run check:jobs` and `npm run check:edits` pass with their fixtures moved to workspaces.)
 - [x] 5. **Seed.** `workspaceId` on every row, plus a foreign team chat in `org_dev_other`. (check: running it twice for one account changes nothing the second time.)
-- [ ] 6. **`npm run check:teams`** (database, 0 AI), on made up `user_check_teams_a`, `_b`, `_c` and `org_check_teams_1`, cleaned up at the end:
+- [x] 6. **`npm run check:teams`** (database, 0 AI), on made up `user_check_teams_a`, `_b`, `_c` and `org_check_teams_1`, cleaned up at the end:
   - A creates a chat in the team, and B (a member) lists it, opens it, queues a prompt in it, retries a failed job in it and polls it. The message's `userId` is B.
   - A's Personal chat is null for B in the team workspace and for A in the team workspace. The team chat is null for A in Personal and for C in their own Personal.
   - A row whose `workspaceId` differs from its chat's is refused by the database (23503).
