@@ -43,6 +43,12 @@ enum CreditReason {
   adjustment = "adjustment"
 }
 
+enum WorkspaceKind {
+  @@type("pg/text@1")
+  personal = "personal"
+  team     = "team"
+}
+
 enum ProductReadStatus {
   @@type("pg/text@1")
   reading = "reading"
@@ -78,14 +84,31 @@ model User {
   deletedAt DateTime?
 
   chats         Chat[]
-  usage         Usage[]
+  messages      Message[]
+  assets        Asset[]
   creditEntries CreditEntry[]
   generations   Generation[]
   productReads  ProductRead[]
 }
 
+// A Personal workspace (id = the Clerk user id) or a team (id = the Clerk organization id).
+// The cascade root for everything made in it (plan 09). Nothing else is copied from Clerk.
+model Workspace {
+  id        String        @id
+  kind      WorkspaceKind
+  createdAt DateTime      @default(now())
+  deletedAt DateTime?
+
+  chats         Chat[]
+  usage         Usage[]
+  creditEntries CreditEntry[]
+
+  @@check(expression: sql`(kind = 'personal' AND starts_with(id, 'user_')) OR (kind = 'team' AND starts_with(id, 'org_'))`, name: "workspace_id_matches_kind")
+}
+
 model Chat {
   id              Uuid      @id @onCreate(uuid(7))
+  workspaceId     String
   userId          String
   title           String
   selectedAssetId Uuid?
@@ -93,18 +116,20 @@ model Chat {
   lastActivityAt  DateTime  @default(now())
   deletedAt       DateTime?
 
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace     Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user          User      @relation(fields: [userId], references: [id], onDelete: NoAction)
   selectedAsset Asset?    @relation("ChatSelectedAsset", fields: [id, selectedAssetId], references: [chatId, id], onDelete: NoAction)
   messages      Message[]
   assets        Asset[]   @relation("ChatAssets")
 
-  @@unique([id, userId])
-  @@index([userId, sort(lastActivityAt, Desc)], where: sql`"deletedAt" IS NULL`)
+  @@unique([id, workspaceId])
+  @@index([workspaceId, sort(lastActivityAt, Desc)], where: sql`"deletedAt" IS NULL`)
   @@check(expression: sql`char_length(title) BETWEEN 1 AND 60`, name: "chat_title_length")
 }
 
 model Message {
   id             Uuid        @id @onCreate(uuid(7))
+  workspaceId    String
   userId         String
   chatId         Uuid
   kind           MessageKind
@@ -114,11 +139,12 @@ model Message {
   idempotencyKey String
   createdAt      DateTime    @default(now())
 
-  chat        Chat         @relation(fields: [chatId, userId], references: [id, userId], onDelete: Cascade)
+  chat        Chat         @relation(fields: [chatId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  user        User         @relation(fields: [userId], references: [id], onDelete: NoAction)
   sourceAsset Asset        @relation("MessageSource", fields: [chatId, sourceAssetId], references: [chatId, id], onDelete: NoAction)
   generations Generation[]
 
-  @@unique([id, userId])
+  @@unique([id, workspaceId])
   @@unique([userId, idempotencyKey])
   @@index([sourceAssetId], unique: true, where: sql`kind = 'fill169'`, name: "message_fill169_once")
   @@index([chatId, createdAt])
@@ -130,6 +156,7 @@ model Message {
 
 model Generation {
   id             Uuid             @id @onCreate(uuid(7))
+  workspaceId    String
   userId         String
   messageId      Uuid
   slot           Int(storage: int2)
@@ -146,8 +173,8 @@ model Generation {
   startedAt      DateTime?
   finishedAt     DateTime?
 
-  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  message       Message       @relation(fields: [messageId, userId], references: [id, userId], onDelete: Cascade)
+  user          User          @relation(fields: [userId], references: [id], onDelete: NoAction)
+  message       Message       @relation(fields: [messageId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
   retryOf       Generation?   @relation("GenerationRetry", fields: [retryOfId], references: [id], onDelete: NoAction)
   retry         Generation?   @relation("GenerationRetry")
   asset         Asset?        @relation("AssetGeneration")
@@ -167,6 +194,7 @@ model Generation {
 
 model Asset {
   id                Uuid        @id @onCreate(uuid(7))
+  workspaceId       String
   userId            String
   chatId            Uuid
   kind              AssetKind
@@ -183,7 +211,8 @@ model Asset {
   originalFilename  String?
   createdAt         DateTime    @default(now())
 
-  chat       Chat        @relation("ChatAssets", fields: [chatId, userId], references: [id, userId], onDelete: Cascade)
+  chat       Chat        @relation("ChatAssets", fields: [chatId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  user       User        @relation(fields: [userId], references: [id], onDelete: NoAction)
   generation Generation? @relation("AssetGeneration", fields: [generationId], references: [id], onDelete: NoAction)
   parent     Asset?      @relation("AssetTree", fields: [chatId, parentId], references: [chatId, id], onDelete: NoAction)
   children   Asset[]     @relation("AssetTree")
@@ -201,20 +230,21 @@ model Asset {
 }
 
 model Usage {
-  userId      String
+  workspaceId String
   periodStart Date
   used        Int    @default(0)
   granted     Int    @default(0)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
 
-  @@id([userId, periodStart])
+  @@id([workspaceId, periodStart])
   @@check(expression: sql`used >= 0 AND granted >= 0`, name: "usage_nonnegative")
 }
 
 model CreditEntry {
   id           Uuid         @id @onCreate(uuid(7))
-  userId       String
+  workspaceId  String
+  userId       String?
   periodStart  Date
   reason       CreditReason
   delta        Int
@@ -222,11 +252,12 @@ model CreditEntry {
   note         String?
   createdAt    DateTime     @default(now())
 
-  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace  Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user       User?       @relation(fields: [userId], references: [id], onDelete: NoAction)
   generation Generation? @relation(fields: [generationId], references: [id], onDelete: SetNull)
 
   @@index([generationId, reason], unique: true, where: sql`"generationId" IS NOT NULL`, name: "credit_entry_once_per_job")
-  @@index([userId, periodStart])
+  @@index([workspaceId, periodStart])
   @@check(expression: sql`note IS NULL OR char_length(note) <= 200`, name: "credit_entry_note_length")
   @@check(expression: sql`(reason = 'charge' AND delta > 0) OR (reason = 'refund' AND delta < 0) OR (reason = 'grant' AND delta > 0 AND note IS NOT NULL) OR (reason = 'adjustment' AND delta <> 0 AND note IS NOT NULL)`, name: "credit_entry_reason_rules")
 }
