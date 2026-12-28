@@ -3,7 +3,8 @@
  *
  * Proves every entry point checks the session itself: each route handler and each
  * server action must start with `await requireUserId()` (AGENTS.md, Rules). The proxy
- * is only an optimistic gate, so this is the check that matters.
+ * is only an optimistic gate, so this is the check that matters. `await requireWorkspace()`
+ * (plan 09) counts too: it runs the same session check and adds the open workspace.
  *
  * Entry points it finds:
  *   - exported GET, POST, PUT, PATCH, DELETE, HEAD and OPTIONS in any route.ts
@@ -39,7 +40,10 @@ function isExported(node) {
   return (ts.getModifiers(node) ?? []).some((m) => m.kind === ts.SyntaxKind.ExportKeyword);
 }
 
-/** True when the function's first statement (after directives) is `await requireUserId()`, alone or assigned. */
+/** The session checks an entry point may start with (lib/auth.ts). */
+const sessionChecks = new Set(["requireUserId", "requireWorkspace"]);
+
+/** True when the function's first statement (after directives) is `await requireUserId()` or `await requireWorkspace()`, alone or assigned. */
 function startsWithRequireUserId(fn) {
   if (!fn.body || !ts.isBlock(fn.body)) return false;
   const first = fn.body.statements.find((s) => !isDirective(s));
@@ -56,7 +60,7 @@ function startsWithRequireUserId(fn) {
     ts.isAwaitExpression(expression) &&
     ts.isCallExpression(expression.expression) &&
     ts.isIdentifier(expression.expression.expression) &&
-    expression.expression.expression.text === "requireUserId"
+    sessionChecks.has(expression.expression.expression.text)
   );
 }
 
@@ -122,7 +126,7 @@ for (const root of roots) {
       const line = source.getLineAndCharacterOfPosition(e.fn.getStart(source)).line + 1;
       const where = `${file}:${line} ${e.kind} ${e.name}`;
       checked.push(where);
-      if (!startsWithRequireUserId(e.fn)) failures.push(`${where} — first statement must be \`await requireUserId()\``);
+      if (!startsWithRequireUserId(e.fn)) failures.push(`${where} — first statement must be \`await requireWorkspace()\` or \`await requireUserId()\``);
     }
   }
 }
@@ -137,4 +141,4 @@ if (failures.length) {
   for (const f of failures) console.error(`  ${f}`);
   process.exit(1);
 }
-console.log("✓ Every entry point starts with await requireUserId().");
+console.log("✓ Every entry point starts with await requireWorkspace() or await requireUserId().");
