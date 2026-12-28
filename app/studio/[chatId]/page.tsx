@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ChatWorkspace } from "@/components/studio/chat-workspace";
 import { WorkspaceSkeleton } from "@/components/studio/skeletons";
-import { requireUserId } from "@/lib/auth";
+import { requireWorkspace } from "@/lib/auth";
 import { getChat } from "@/lib/data/studio";
 import { parseId } from "@/lib/studio/params";
 
@@ -16,12 +16,12 @@ export default function ChatPage({ params }: PageProps<"/studio/[chatId]">) {
 }
 
 async function ChatView({ params }: Pick<PageProps<"/studio/[chatId]">, "params">) {
-  const userId = await requireUserId();
+  const { workspaceId } = await requireWorkspace();
   const chatId = parseId((await params).chatId);
   if (!chatId) notFound();
 
-  const chat = await getChat(userId, chatId);
-  if (!chat) notFound(); // Missing and not yours look the same.
+  const chat = await getChat(workspaceId, chatId);
+  if (!chat) notFound(); // Missing, and in another workspace, look the same.
 
   return <ChatWorkspace chat={chat} />;
 }

@@ -1,10 +1,12 @@
 /**
- * The studio's data layer. Pages and route handlers call these with the caller's
- * userId; components only ever see the returned objects (lib/data/types.ts).
+ * The studio's data layer. Pages and route handlers call these with the session's
+ * workspace (the open team's id, or the user's own id for Personal, plan 09);
+ * components only ever see the returned objects (lib/data/types.ts).
  *
- * Every query filters by userId (invariant 1). Children reach their chat through
- * composite foreign keys, so an include from a chat the user owns can only return
- * rows the user owns. Not yours and not found look the same: null.
+ * Every query filters by workspaceId (invariant 1). Children reach their chat through
+ * composite foreign keys on (chatId, workspaceId), so an include from a chat in the
+ * workspace can only return rows of that workspace. Not yours and not found look the
+ * same: null.
  *
  * Every function awaits io() before its first query: the Prisma runtime gives each
  * query a crypto.randomUUID() id, which Cache Components refuses during runtime
@@ -64,10 +66,10 @@ function productImages(upload: StoredAsset) {
   return assetImages(upload, "Product photo");
 }
 
-/** The user's chats, most recently active first. Deleted chats are gone at once. */
-export async function listChats(userId: string): Promise<ChatSummary[]> {
+/** The workspace's chats, most recently active first. Deleted chats are gone at once. */
+export async function listChats(workspaceId: string): Promise<ChatSummary[]> {
   await io();
-  const chats = await db.orm.public.Chat.where({ userId })
+  const chats = await db.orm.public.Chat.where({ workspaceId })
     .where((c) => c.deletedAt.isNull())
     .orderBy((c) => c.lastActivityAt.desc())
     .include("assets", (a) => a.where({ kind: "upload" }))
@@ -80,10 +82,10 @@ export async function listChats(userId: string): Promise<ChatSummary[]> {
   });
 }
 
-/** One chat with its messages, or null when it doesn't exist, is deleted, or isn't the user's. */
-export async function getChat(userId: string, chatId: string): Promise<Chat | null> {
+/** One chat with its messages, or null when it doesn't exist, is deleted, or is in another workspace. */
+export async function getChat(workspaceId: string, chatId: string): Promise<Chat | null> {
   await io();
-  const chat = await db.orm.public.Chat.where({ id: chatId, userId })
+  const chat = await db.orm.public.Chat.where({ id: chatId, workspaceId })
     .where((c) => c.deletedAt.isNull())
     .include("assets")
     .include("messages", (m) =>
@@ -191,9 +193,9 @@ export async function getChat(userId: string, chatId: string): Promise<Chat | nu
 }
 
 /** The statuses of one message's generations, for polling. */
-export async function getMessageStatus(userId: string, messageId: string): Promise<MessageStatus | null> {
+export async function getMessageStatus(workspaceId: string, messageId: string): Promise<MessageStatus | null> {
   await io();
-  const message = await db.orm.public.Message.where({ id: messageId, userId })
+  const message = await db.orm.public.Message.where({ id: messageId, workspaceId })
     .include("generations", (g) => g.select("id", "slot", "status", "createdAt"))
     .first();
   if (!message) return null;
@@ -205,23 +207,23 @@ export async function getMessageStatus(userId: string, messageId: string): Promi
  * Later: a signed Cloudinary attachment URL with the crop, made at click time.
  * Dev samples: the original file, uncropped.
  */
-export async function getDownloadUrl(userId: string, assetId: string, format: Format): Promise<string | null> {
+export async function getDownloadUrl(workspaceId: string, assetId: string, format: Format): Promise<string | null> {
   await io();
-  const asset = await db.orm.public.Asset.where({ id: assetId, userId }).first();
+  const asset = await db.orm.public.Asset.where({ id: assetId, workspaceId }).first();
   if (!asset) return null;
   if (format !== "16:9") return assetImages(asset, "").full.src;
 
-  const fill = await db.orm.public.Message.where({ userId, sourceAssetId: assetId, kind: "fill169" })
+  const fill = await db.orm.public.Message.where({ workspaceId, sourceAssetId: assetId, kind: "fill169" })
     .include("generations", (g) => g.where({ status: "succeeded" }).include("asset"))
     .first();
   const result = fill?.generations.find((g) => g.asset)?.asset;
   return result ? assetImages(result, "").full.src : null;
 }
 
-/** Generations used this period: charges minus refunds, kept in Usage by the same transactions. */
-export async function getUsage(userId: string): Promise<Usage> {
+/** The workspace's generations used this period: charges minus refunds, kept in Usage by the same transactions. A team's pool is its own. */
+export async function getUsage(workspaceId: string): Promise<Usage> {
   await io();
-  const row = await db.orm.public.Usage.where({ userId, periodStart: periodStart(new Date()) }).first();
+  const row = await db.orm.public.Usage.where({ workspaceId, periodStart: periodStart(new Date()) }).first();
   const plan = "pro"; // Until billing: lib/entitlements.ts will read Clerk's has().
   return {
     plan,

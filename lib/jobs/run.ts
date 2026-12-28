@@ -18,6 +18,9 @@
  * is never sent again (invariant 10); the job looks for its result at the deterministic
  * public id until the deadline, then completes or fails.
  *
+ * Every step scopes by the job's workspace (plan 09), so a job keeps running for its team
+ * whoever pressed it and wherever they've switched to since.
+ *
  * Runs in after() and in scripts, so it never calls io(): there's no prerender here.
  */
 import { generateRequest } from "@/lib/actions/generate";
@@ -48,18 +51,18 @@ function log(generationId: string, what: string, error?: unknown) {
 }
 
 /** running → failed, with a short code and message. Billing adds the refund to this transaction. */
-export async function failJob(userId: string, generationId: string, code: ErrorCode, message: string): Promise<boolean> {
+export async function failJob(workspaceId: string, generationId: string, code: ErrorCode, message: string): Promise<boolean> {
   return db.transaction(async (tx) => {
-    const job = await tx.orm.public.Generation.where({ id: generationId, userId }).first();
+    const job = await tx.orm.public.Generation.where({ id: generationId, workspaceId }).first();
     if (!job) return false;
-    const changed = await tx.orm.public.Generation.where({ id: generationId, userId, status: "running" }).updateAndCount({
+    const changed = await tx.orm.public.Generation.where({ id: generationId, workspaceId, status: "running" }).updateAndCount({
       status: "failed",
       finishedAt: new Date(),
       errorCode: code,
       errorMessage: message.slice(0, 500) || code,
     });
     if (changed === 0) return false;
-    await touchChatOf(tx, userId, job.messageId);
+    await touchChatOf(tx, workspaceId, job.messageId);
     return true;
   });
 }
@@ -73,33 +76,35 @@ export type SaveResult = () => Promise<FindResult>;
  * saving is, and a second completion finds 0 rows to change (or the Asset already there)
  * and writes nothing. The Asset's parent is the image the message acted on.
  */
-export async function finishJob(userId: string, generationId: string, save: SaveResult = () => makePrivate(generationId)): Promise<void> {
+export async function finishJob(workspaceId: string, generationId: string, save: SaveResult = () => makePrivate(generationId)): Promise<void> {
   const result = await save();
   if (!result.found) {
-    await failJob(userId, generationId, "no_result", "The task finished but no image was saved.");
+    await failJob(workspaceId, generationId, "no_result", "The task finished but no image was saved.");
     return;
   }
   if (!result.image) {
-    await failJob(userId, generationId, "bad_result", "The image came back in a format we don't store.");
+    await failJob(workspaceId, generationId, "bad_result", "The image came back in a format we don't store.");
     return;
   }
   const image = result.image;
 
   try {
     await db.transaction(async (tx) => {
-      const job = await tx.orm.public.Generation.where({ id: generationId, userId }).first();
+      const job = await tx.orm.public.Generation.where({ id: generationId, workspaceId }).first();
       if (!job) return;
-      const message = await tx.orm.public.Message.where({ id: job.messageId, userId }).first();
+      const message = await tx.orm.public.Message.where({ id: job.messageId, workspaceId }).first();
       if (!message) return;
 
-      const changed = await tx.orm.public.Generation.where({ id: generationId, userId, status: "running" }).updateAndCount({
+      const changed = await tx.orm.public.Generation.where({ id: generationId, workspaceId, status: "running" }).updateAndCount({
         status: "succeeded",
         finishedAt: new Date(),
       });
       if (changed === 0) return; // Someone else finished or failed it.
 
       await tx.orm.public.Asset.create({
-        userId,
+        workspaceId,
+        // Who pressed: the job's own person, so a teammate's retry is theirs.
+        userId: job.userId,
         chatId: message.chatId,
         kind: "generated",
         generationId,
@@ -112,7 +117,7 @@ export async function finishJob(userId: string, generationId: string, save: Save
         format: image.format,
         bytes: image.bytes,
       });
-      await touchChatOf(tx, userId, message.id);
+      await touchChatOf(tx, workspaceId, message.id);
     });
   } catch (error) {
     if (!isUniqueViolation(error)) throw error; // The Asset is already there: another runner won.
@@ -125,27 +130,27 @@ async function lookForResult(generationId: string): Promise<CheckResult> {
   return found.found ? { kind: "done" } : { kind: "pending" };
 }
 
-async function settle(userId: string, generationId: string, outcome: CheckResult, save: SaveResult): Promise<boolean> {
+async function settle(workspaceId: string, generationId: string, outcome: CheckResult, save: SaveResult): Promise<boolean> {
   switch (outcome.kind) {
     case "pending":
       return false;
     case "failed":
-      await failJob(userId, generationId, outcome.refused ? "provider_refused" : "no_result", outcome.message);
+      await failJob(workspaceId, generationId, outcome.refused ? "provider_refused" : "no_result", outcome.message);
       return true;
     case "temporary":
-      await failJob(userId, generationId, "temporary_image", "The image wasn't saved: the API key may lack upload permission.");
+      await failJob(workspaceId, generationId, "temporary_image", "The image wasn't saved: the API key may lack upload permission.");
       return true;
     case "done":
-      await finishJob(userId, generationId, save);
+      await finishJob(workspaceId, generationId, save);
       return true;
   }
 }
 
 /** What a running job acts on and how it is checked and saved, from its rows. Null when a row is missing. */
-async function loadJob(userId: string, generationId: string) {
-  const job = await db.orm.public.Generation.where({ id: generationId, userId }).first();
-  const message = job ? await db.orm.public.Message.where({ id: job.messageId, userId }).first() : null;
-  const source = message ? await db.orm.public.Asset.where({ id: message.sourceAssetId, userId }).first() : null;
+async function loadJob(workspaceId: string, generationId: string) {
+  const job = await db.orm.public.Generation.where({ id: generationId, workspaceId }).first();
+  const message = job ? await db.orm.public.Message.where({ id: job.messageId, workspaceId }).first() : null;
+  const source = message ? await db.orm.public.Asset.where({ id: message.sourceAssetId, workspaceId }).first() : null;
   if (!job || !message || !source) return null;
   return { job, message, source, engine: engineFor(message.kind) };
 }
@@ -163,10 +168,10 @@ function saverFor(engine: Engine, generationId: string, source: Source, transfor
  * by recovery for a runner that died. Leaves the job running when Cloudinary can't
  * answer, so the next recovery tries again.
  */
-export async function resolveOverdue(userId: string, generationId: string): Promise<void> {
-  const running = await db.orm.public.Generation.where({ id: generationId, userId, status: "running" }).first();
+export async function resolveOverdue(workspaceId: string, generationId: string): Promise<void> {
+  const running = await db.orm.public.Generation.where({ id: generationId, workspaceId, status: "running" }).first();
   if (!running) return;
-  const loaded = await loadJob(userId, generationId);
+  const loaded = await loadJob(workspaceId, generationId);
   const engine = loaded?.engine ?? "generation";
   const transformation = engine === "effect" ? running.providerPrompt : null;
   const save = loaded ? saverFor(engine, generationId, loaded.source, transformation) : () => makePrivate(generationId);
@@ -174,13 +179,13 @@ export async function resolveOverdue(userId: string, generationId: string): Prom
   try {
     if (engine === "generation" && running.providerTaskId) {
       const outcome = await checkGeneration(running.providerTaskId);
-      if (outcome.kind !== "pending" && (await settle(userId, generationId, outcome, save))) return;
+      if (outcome.kind !== "pending" && (await settle(workspaceId, generationId, outcome, save))) return;
     }
     if (engine === "effect" && loaded && transformation) {
       const outcome = await checkEffect(loaded.source, transformation);
-      if (outcome.kind !== "pending" && (await settle(userId, generationId, outcome, save))) return;
+      if (outcome.kind !== "pending" && (await settle(workspaceId, generationId, outcome, save))) return;
     }
-    if (await settle(userId, generationId, await lookForResult(generationId), save)) return;
+    if (await settle(workspaceId, generationId, await lookForResult(generationId), save)) return;
   } catch (error) {
     log(generationId, "couldn't resolve an overdue job; leaving it for the next try", error);
     return;
@@ -188,7 +193,7 @@ export async function resolveOverdue(userId: string, generationId: string): Prom
 
   if (engine === "effect") {
     await failJob(
-      userId,
+      workspaceId,
       generationId,
       transformation ? "timeout" : "start_unknown",
       transformation ? "No image within 90 seconds." : "The job stopped before it asked for anything.",
@@ -196,7 +201,7 @@ export async function resolveOverdue(userId: string, generationId: string): Prom
     return;
   }
   await failJob(
-    userId,
+    workspaceId,
     generationId,
     running.providerTaskId ? "timeout" : "start_unknown",
     running.providerTaskId ? "No image within 3 minutes." : "The start's answer was lost and no image appeared.",
@@ -205,11 +210,11 @@ export async function resolveOverdue(userId: string, generationId: string): Prom
 
 /**
  * Runs one queued job to the end. Returns "skipped" when another runner already claimed
- * it, or it isn't queued (or isn't this user's).
+ * it, or it isn't queued (or isn't in this workspace).
  */
-export async function runJob(userId: string, generationId: string): Promise<"ran" | "skipped"> {
+export async function runJob(workspaceId: string, generationId: string): Promise<"ran" | "skipped"> {
   const startedAt = new Date();
-  const claimed = await db.orm.public.Generation.where({ id: generationId, userId, status: "queued" }).updateAndCount({
+  const claimed = await db.orm.public.Generation.where({ id: generationId, workspaceId, status: "queued" }).updateAndCount({
     status: "running",
     startedAt,
   });
@@ -221,9 +226,9 @@ export async function runJob(userId: string, generationId: string): Promise<"ran
   let save: SaveResult = () => makePrivate(generationId);
   let sent = false;
   try {
-    const loaded = await loadJob(userId, generationId);
+    const loaded = await loadJob(workspaceId, generationId);
     if (!loaded) {
-      await failJob(userId, generationId, "provider_refused", "The job's message or image is missing.");
+      await failJob(workspaceId, generationId, "provider_refused", "The job's message or image is missing.");
       return "ran";
     }
     const { job, message, source } = loaded;
@@ -231,15 +236,16 @@ export async function runJob(userId: string, generationId: string): Promise<"ran
     deadline = startedAt.getTime() + deadlines[engine];
     // The dev seed's images are local files that Cloudinary has never seen: don't even ask.
     if (source.publicId.startsWith("dev-samples/")) {
-      await failJob(userId, generationId, "provider_refused", "Dev sample images can't be generated from.");
+      await failJob(workspaceId, generationId, "provider_refused", "Dev sample images can't be generated from.");
       return "ran";
     }
 
     // The brief (plan 07) uses the read's facts if it's ready within a few seconds. Only Generate reads.
-    const facts = needsProductRead(message.kind) ? await awaitRead(userId, source.publicId) : null;
+    // The read belongs to whoever uploaded the photo, who may be a teammate (plan 09).
+    const facts = needsProductRead(message.kind) ? await awaitRead(source.userId, source.publicId) : null;
     const planned = planJob({ kind: message.kind, userPrompt: message.prompt, slot: job.slot, facts, generationId });
     // Saved before the start, so the stored text is exactly what Cloudinary receives.
-    const saved = await db.orm.public.Generation.where({ id: generationId, userId, status: "running" }).updateAndCount({
+    const saved = await db.orm.public.Generation.where({ id: generationId, workspaceId, status: "running" }).updateAndCount({
       providerPrompt: planned.text,
       promptTemplate: planned.template,
     });
@@ -254,17 +260,17 @@ export async function runJob(userId: string, generationId: string): Promise<"ran
       const start = await startGeneration(generateRequest({ generationId, sourceAssetId: source.cloudinaryAssetId, prompt: planned.text }));
       if (start.kind === "refused") {
         log(generationId, `start refused: ${start.message}`);
-        await failJob(userId, generationId, "provider_refused", start.message);
+        await failJob(workspaceId, generationId, "provider_refused", start.message);
         return "ran";
       }
       const taskId = start.taskId;
       check = () => checkGeneration(taskId);
-      await db.orm.public.Generation.where({ id: generationId, userId, status: "running" }).updateAndCount({ providerTaskId: taskId });
+      await db.orm.public.Generation.where({ id: generationId, workspaceId, status: "running" }).updateAndCount({ providerTaskId: taskId });
     }
   } catch (error) {
     if (!sent) {
       log(generationId, "failed before anything was sent", error);
-      await failJob(userId, generationId, "provider_refused", "The job couldn't be started.");
+      await failJob(workspaceId, generationId, "provider_refused", "The job couldn't be started.");
       return "ran";
     }
     // The start may or may not have reached Cloudinary. Never send it again: look for the result.
@@ -275,20 +281,20 @@ export async function runJob(userId: string, generationId: string): Promise<"ran
   while (Date.now() + POLL_MS < deadline) {
     await sleep(POLL_MS);
     try {
-      if (await settle(userId, generationId, await check(), save)) return "ran";
+      if (await settle(workspaceId, generationId, await check(), save)) return "ran";
     } catch (error) {
       log(generationId, "check failed; trying again", error); // A blip: the next tick tries again.
     }
   }
-  await resolveOverdue(userId, generationId);
+  await resolveOverdue(workspaceId, generationId);
   return "ran";
 }
 
 /** Runs a prompt's jobs side by side. Never throws: each job logs its own trouble. */
-export async function runJobs(userId: string, generationIds: string[]): Promise<void> {
+export async function runJobs(workspaceId: string, generationIds: string[]): Promise<void> {
   await Promise.all(
     generationIds.map((id) =>
-      runJob(userId, id).catch((error) => {
+      runJob(workspaceId, id).catch((error) => {
         log(id, "runner crashed; recovery will pick it up", error);
       }),
     ),

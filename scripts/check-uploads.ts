@@ -21,6 +21,8 @@ import { db } from "../prisma/db";
 
 const USER_A = "user_check_a";
 const USER_B = "user_check_b";
+/** A Personal workspace: the user acts in their own id (plan 09). */
+const personal = (userId: string) => ({ userId, workspaceId: userId });
 const PUBLIC_FOLDER = "checks";
 
 // Tiny images: a 1×1 PNG, a different 1×1 PNG, and a 1×1 GIF (a format we refuse).
@@ -81,7 +83,8 @@ async function leftovers(): Promise<Array<{ publicId: string; type: "authenticat
 async function cleanUp() {
   const files = await leftovers();
   const results = await Promise.all(files.map((f) => destroyImage(f.publicId, f.type)));
-  // Deleting the User rows cascades to their chats and the chats' assets.
+  // Deleting their Personal workspaces cascades to the chats and the chats' assets; then the User rows.
+  await db.orm.public.Workspace.where((w) => w.id.in([USER_A, USER_B])).deleteAndCount();
   const users = await db.orm.public.User.where((u) => u.id.in([USER_A, USER_B])).deleteAndCount();
   return `${files.length} file(s) deleted (${results.join(", ") || "none"}), ${users} user row(s) deleted`;
 }
@@ -193,7 +196,9 @@ async function main() {
     // 14. Two Generate presses at once give one chat, with one first message. The jobs it
     // queues are never run here, so nothing is generated.
     const input = { upload, title: "Check race", originalFilename: "check.png", prompt: "Check race", idempotencyKey: randomUUID() };
-    const [one, two] = await Promise.all([createChatWithUpload(USER_A, input), createChatWithUpload(USER_A, input)]);
+    const [made, again] = await Promise.all([createChatWithUpload(personal(USER_A), input), createChatWithUpload(personal(USER_A), input)]);
+    const one = made!;
+    const two = again!;
     const chats = await db.orm.public.Chat.where({ userId: USER_A }).all();
     const assets = await db.orm.public.Asset.where({ publicId: upload.publicId }).all();
     const messages = await db.orm.public.Message.where({ userId: USER_A }).all();

@@ -15,7 +15,7 @@ import { JOB_DEADLINE_MS, resolveOverdue, runJob } from "./run";
 export const QUEUED_STUCK_MS = 30_000;
 export const RUNNING_STUCK_MS = JOB_DEADLINE_MS + 30_000;
 
-type InFlightJob = { id: string; userId: string; status: string; createdAt: Date; startedAt: Date | null };
+type InFlightJob = { id: string; workspaceId: string; status: string; createdAt: Date; startedAt: Date | null };
 
 /** Jobs this process is already recovering, so overlapping polls don't double the work. */
 const recovering = new Set<string>();
@@ -29,8 +29,8 @@ async function recover(job: InFlightJob): Promise<void> {
   if (recovering.has(job.id)) return;
   recovering.add(job.id);
   try {
-    if (job.status === "queued") await runJob(job.userId, job.id);
-    else await resolveOverdue(job.userId, job.id);
+    if (job.status === "queued") await runJob(job.workspaceId, job.id);
+    else await resolveOverdue(job.workspaceId, job.id);
   } catch (error) {
     console.error(`[job ${job.id}] recovery failed; the next poll or sweep tries again`, error);
   } finally {
@@ -38,9 +38,9 @@ async function recover(job: InFlightJob): Promise<void> {
   }
 }
 
-/** Recovers the stuck jobs of one of the user's messages. Returns how many it picked up. */
-export async function resumeStuck(userId: string, messageId: string): Promise<number> {
-  const jobs = await db.orm.public.Generation.where({ userId, messageId })
+/** Recovers the stuck jobs of one of the workspace's messages. Returns how many it picked up. */
+export async function resumeStuck(workspaceId: string, messageId: string): Promise<number> {
+  const jobs = await db.orm.public.Generation.where({ workspaceId, messageId })
     .where((g) => g.status.in(["queued", "running"]))
     .all();
   const now = Date.now();
@@ -49,7 +49,7 @@ export async function resumeStuck(userId: string, messageId: string): Promise<nu
   return stuck.length;
 }
 
-/** Recovers every stuck job, for every user (npm run sweep). Stale product reads are failed by failStaleReads. */
+/** Recovers every stuck job, in every workspace (npm run sweep). Stale product reads are failed by failStaleReads. */
 export async function sweepStuck(): Promise<number> {
   const jobs = await db.orm.public.Generation.where((g) => g.status.in(["queued", "running"])).all();
   const now = Date.now();

@@ -4,7 +4,7 @@ import { ChatSidebar } from "@/components/studio/chat-sidebar";
 import { ChatsProvider } from "@/components/studio/chats-context";
 import { HeaderSkeleton } from "@/components/studio/skeletons";
 import { StudioHeader } from "@/components/studio/studio-header";
-import { requireUserId } from "@/lib/auth";
+import { requireWorkspace } from "@/lib/auth";
 import { listChats } from "@/lib/data/studio";
 
 export const metadata: Metadata = { title: "Studio · AdMuse" };
@@ -20,7 +20,8 @@ export default function StudioLayout({ children }: LayoutProps<"/studio">) {
   // so the frame renders at once and only the list waits, behind its <Suspense>.
   // A failed read becomes null, so the frame stays and the page's error.tsx can show;
   // an error thrown in a layout would skip it. The session check's redirect isn't caught.
-  const chats = requireUserId().then((userId) => listChats(userId).catch(() => null));
+  // The open workspace's chats only: switching team changes the session, and the switcher then reloads /studio.
+  const chats = requireWorkspace().then(({ workspaceId }) => listChats(workspaceId).catch(() => null));
 
   return (
     <ChatsProvider chats={chats}>

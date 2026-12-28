@@ -2,14 +2,15 @@
 
 /*
  * The studio's server actions. Each is a public endpoint: it starts with
- * requireUserId(), then validates its input, then scopes by userId
- * (npm run check:auth proves the first line).
+ * requireWorkspace() (or requireUserId() for the uploader's own photo), then validates
+ * its input, then scopes by the session's workspace (npm run check:auth proves the first
+ * line). Chats land in the workspace open in the session (plan 09).
  */
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
-import { requireUserId } from "@/lib/auth";
+import { requireUserId, requireWorkspace } from "@/lib/auth";
 import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
 import { findUpload, signUpload, uploadPublicId, type UploadTicket } from "@/lib/cloudinary/uploads";
 import { chatTitle, createChatWithUpload } from "@/lib/data/chats";
@@ -73,12 +74,13 @@ export type CreateChatProblem = { error: string; startOver: boolean };
 
 /**
  * Generate in a new chat: check with Cloudinary that the uploaded photo is really this
- * user's image, then save the chat, the photo and the first prompt's 2 queued jobs in one
- * transaction, and open the chat. The jobs run after the response (plan 06). Nothing is
- * charged yet.
+ * user's image, then save the chat in the open workspace with the photo and the first
+ * prompt's 2 queued jobs in one transaction, and open the chat. The jobs run after the
+ * response (plan 06). Nothing is charged yet.
  */
 export async function createChat(input: unknown): Promise<CreateChatProblem> {
-  const userId = await requireUserId();
+  const session = await requireWorkspace();
+  const { userId, workspaceId } = session;
   const parsed = createChatInput.safeParse(input);
   if (!parsed.success) return { error: "Add a photo, and keep the prompt under 500 characters.", startOver: false };
   const { uploadId, prompt, filename, idempotencyKey } = parsed.data;
@@ -97,7 +99,7 @@ export async function createChat(input: unknown): Promise<CreateChatProblem> {
       : { error: "That photo can't be used. Upload a JPG, PNG or WebP up to 10 MB.", startOver: true };
   }
 
-  const { chatId, generationIds } = await createChatWithUpload(userId, {
+  const created = await createChatWithUpload(session, {
     upload: found.upload,
     // An empty prompt takes its title from the product read, if it's ready.
     title: chatTitle(prompt, prompt ? null : await readyFacts(userId, found.upload.publicId)),
@@ -105,8 +107,11 @@ export async function createChat(input: unknown): Promise<CreateChatProblem> {
     prompt,
     idempotencyKey,
   });
+  // The same photo already opened a chat in the workspace this user just left.
+  if (!created) return { error: "That photo is already in a chat in another workspace. Upload it again.", startOver: true };
+  const { chatId, generationIds } = created;
   // After the response, and after the commit above (invariant 5). A repeat press queues nothing.
-  if (generationIds.length > 0) after(() => runJobs(userId, generationIds));
+  if (generationIds.length > 0) after(() => runJobs(workspaceId, generationIds));
 
   // Refresh first, so the sidebar and the usage pill read again (AGENTS.md gotcha).
   refresh();
@@ -119,19 +124,20 @@ export type ChatActionResult = { ok: true } | { ok: false; error: string };
 const sendPromptInput = z.object({ chatId: z.uuid(), prompt: promptSchema, idempotencyKey: idempotencyKeySchema });
 
 /**
- * Generate in a chat the user already has: 2 variations from the chat's product photo.
+ * Generate in a chat of the open workspace: 2 variations from the chat's product photo.
  * The prompt may be empty: every variation is art directed either way (plan 07).
- * One prompt at a time per chat; a repeat of the same press returns without new jobs.
+ * One prompt at a time per chat, whoever in the team sends it; a repeat of the same
+ * press returns without new jobs.
  */
 export async function sendPrompt(input: unknown): Promise<ChatActionResult> {
-  const userId = await requireUserId();
+  const session = await requireWorkspace();
   const parsed = sendPromptInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Keep the prompt under 500 characters." };
 
-  const result = await queuePrompt(userId, parsed.data);
+  const result = await queuePrompt(session, parsed.data);
   if (result.kind === "not_found") return { ok: false, error: "This chat isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for these variations to finish." };
-  if (result.kind === "queued") after(() => runJobs(userId, result.generationIds));
+  if (result.kind === "queued") after(() => runJobs(session.workspaceId, result.generationIds));
 
   refresh();
   return { ok: true };
@@ -163,21 +169,21 @@ const sendEditInput = z
 /**
  * Edit, Background or Remove on one version of an ad (plan 08): one new image from it,
  * saved as a new version whose parent is that version. The version must be one of the
- * user's results in this chat. One job at a time per chat; a repeat of the same press
+ * workspace's results in this chat. One job at a time per chat; a repeat of the same press
  * returns without a new job.
  */
 export async function sendEdit(input: unknown): Promise<ChatActionResult> {
-  const userId = await requireUserId();
+  const session = await requireWorkspace();
   const parsed = sendEditInput.safeParse(input);
   if (!parsed.success) {
     const custom = parsed.error.issues.find((issue) => issue.code === "custom");
     return { ok: false, error: custom?.message ?? "Couldn't apply that edit." };
   }
 
-  const result = await queueEdit(userId, parsed.data);
+  const result = await queueEdit(session, parsed.data);
   if (result.kind === "not_found") return { ok: false, error: "That version isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for the current images to finish." };
-  if (result.kind === "queued") after(() => runJobs(userId, result.generationIds));
+  if (result.kind === "queued") after(() => runJobs(session.workspaceId, result.generationIds));
 
   refresh();
   return { ok: true };
@@ -187,16 +193,16 @@ const retryInput = z.object({ generationId: z.uuid(), idempotencyKey: idempotenc
 
 /** Retry one failed variation: a new job in the same slot. Pressing twice makes one. */
 export async function retryGeneration(input: unknown): Promise<ChatActionResult> {
-  const userId = await requireUserId();
+  const session = await requireWorkspace();
   const parsed = retryInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Couldn't retry that variation." };
 
-  const result = await queueRetry(userId, parsed.data);
+  const result = await queueRetry(session, parsed.data);
   if (result.kind === "not_found") return { ok: false, error: "That variation isn't available anymore." };
   if (result.kind === "not_failed") return { ok: false, error: "Only a failed variation can be retried." };
   if (result.kind === "queued") {
     const generationId = result.generationId;
-    after(() => runJob(userId, generationId).catch((error) => console.error(`[job ${generationId}] runner crashed`, error)));
+    after(() => runJob(session.workspaceId, generationId).catch((error) => console.error(`[job ${generationId}] runner crashed`, error)));
   }
 
   refresh();

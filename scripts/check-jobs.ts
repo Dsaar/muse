@@ -8,8 +8,8 @@
  * starts and 2 Admin API lookups. No generations and no AI Vision reads: product reads
  * are written straight to the table (plan 07).
  *
- * It uses two made-up users, user_check_jobs_a and user_check_jobs_b, and deletes their
- * rows (which cascades to everything they own) before and after, even when a check fails.
+ * It uses two made-up users, user_check_jobs_a and user_check_jobs_b, each in their Personal
+ * workspace, and deletes their workspaces and user rows before and after, even when a check fails.
  */
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
@@ -23,6 +23,8 @@ import { db } from "../prisma/db";
 
 const USER_A = "user_check_jobs_a";
 const USER_B = "user_check_jobs_b";
+/** A Personal workspace: the user acts in their own id (plan 09). */
+const personal = (userId: string) => ({ userId, workspaceId: userId });
 
 let failures = 0;
 function report(ok: boolean, name: string, detail: string) {
@@ -30,7 +32,9 @@ function report(ok: boolean, name: string, detail: string) {
   console.log(`${ok ? "✅" : "❌"} ${name}\n     ${detail}`);
 }
 
+/** Their Personal workspaces first (which cascades to every chat, job and asset in them), then the User rows (and their reads). */
 async function cleanUp() {
+  await db.orm.public.Workspace.where((w) => w.id.in([USER_A, USER_B])).deleteAndCount();
   return db.orm.public.User.where((u) => u.id.in([USER_A, USER_B])).deleteAndCount();
 }
 
@@ -61,7 +65,9 @@ async function main() {
   try {
     // 1. A new chat pressed twice: one chat, one message, two queued jobs.
     const input = chatInput();
-    const [first, second] = await Promise.all([createChatWithUpload(USER_A, input), createChatWithUpload(USER_A, input)]);
+    const [made, madeAgain] = await Promise.all([createChatWithUpload(personal(USER_A), input), createChatWithUpload(personal(USER_A), input)]);
+    const first = made!;
+    const second = madeAgain!;
     const chatId = first.chatId;
     const messages = await db.orm.public.Message.where({ userId: USER_A }).all();
     const jobs = await db.orm.public.Generation.where({ userId: USER_A }).all();
@@ -94,8 +100,8 @@ async function main() {
 
     // 4. Ownership: user B can't run, prompt into or retry user A's jobs.
     const bRun = await runJob(USER_B, g2);
-    const bPrompt = await queuePrompt(USER_B, { chatId, prompt: "mine now", idempotencyKey: randomUUID() });
-    const bRetry = await queueRetry(USER_B, { generationId: g1, idempotencyKey: randomUUID() });
+    const bPrompt = await queuePrompt(personal(USER_B), { chatId, prompt: "mine now", idempotencyKey: randomUUID() });
+    const bRetry = await queueRetry(personal(USER_B), { generationId: g1, idempotencyKey: randomUUID() });
     report(
       bRun === "skipped" && bPrompt.kind === "not_found" && bRetry.kind === "not_found" && (await job(g2))?.status === "queued",
       "4. Another user's chat and jobs look like they don't exist",
@@ -103,8 +109,8 @@ async function main() {
     );
 
     // 5. One prompt at a time per chat, and only failed jobs retry.
-    const busy = await queuePrompt(USER_A, { chatId, prompt: "another", idempotencyKey: randomUUID() });
-    const notFailed = await queueRetry(USER_A, { generationId: g2, idempotencyKey: randomUUID() });
+    const busy = await queuePrompt(personal(USER_A), { chatId, prompt: "another", idempotencyKey: randomUUID() });
+    const notFailed = await queueRetry(personal(USER_A), { generationId: g2, idempotencyKey: randomUUID() });
     report(busy.kind === "busy" && notFailed.kind === "not_failed", "5. A busy chat refuses a new prompt; a queued job can't be retried", `${busy.kind}, ${notFailed.kind}`);
 
     // 6. Recovery leaves a fresh queued job alone, and runs one whose runner never came.
@@ -120,8 +126,8 @@ async function main() {
 
     // 7. Two Retry presses (different keys) make one retry in the same slot; the same key again repeats.
     const keyOne = randomUUID();
-    const retries = await Promise.all([queueRetry(USER_A, { generationId: g1, idempotencyKey: keyOne }), queueRetry(USER_A, { generationId: g1, idempotencyKey: randomUUID() })]);
-    const sameKey = await queueRetry(USER_A, { generationId: g1, idempotencyKey: keyOne });
+    const retries = await Promise.all([queueRetry(personal(USER_A), { generationId: g1, idempotencyKey: keyOne }), queueRetry(personal(USER_A), { generationId: g1, idempotencyKey: randomUUID() })]);
+    const sameKey = await queueRetry(personal(USER_A), { generationId: g1, idempotencyKey: keyOne });
     const retryRows = await db.orm.public.Generation.where({ retryOfId: g1 }).all();
     const ids = new Set(retries.map((r) => ("generationId" in r ? r.generationId : "")));
     report(
@@ -133,7 +139,7 @@ async function main() {
 
     // 8. A retry runs like any job, and a failed retry can be retried again (a chain).
     await runJob(USER_A, r1);
-    const chained = await queueRetry(USER_A, { generationId: r1, idempotencyKey: randomUUID() });
+    const chained = await queueRetry(personal(USER_A), { generationId: r1, idempotencyKey: randomUUID() });
     report(
       (await job(r1))?.status === "failed" && chained.kind === "queued",
       "8. A failed retry can itself be retried",
@@ -154,8 +160,8 @@ async function main() {
     // 10. With nothing in flight, a prompt queues; the same press twice at once queues it once.
     const key = randomUUID();
     const prompts = await Promise.all([
-      queuePrompt(USER_A, { chatId, prompt: "On a beach at sunset", idempotencyKey: key }),
-      queuePrompt(USER_A, { chatId, prompt: "On a beach at sunset", idempotencyKey: key }),
+      queuePrompt(personal(USER_A), { chatId, prompt: "On a beach at sunset", idempotencyKey: key }),
+      queuePrompt(personal(USER_A), { chatId, prompt: "On a beach at sunset", idempotencyKey: key }),
     ]);
     const queued = prompts.find((p) => p.kind === "queued");
     const allMessages = await db.orm.public.Message.where({ chatId }).all();
@@ -192,7 +198,7 @@ async function main() {
     const readId = starts.find((s) => s !== null)!;
 
     // 13. A null prompt queues; its job waits at most 12 s for a read still running, then goes ahead without facts.
-    const empty = await queuePrompt(USER_A, { chatId, prompt: null, idempotencyKey: randomUUID() });
+    const empty = await queuePrompt(personal(USER_A), { chatId, prompt: null, idempotencyKey: randomUUID() });
     const [e1, e2] = empty.kind === "queued" ? (empty.generationIds as [string, string]) : ["", ""];
     const waitStart = Date.now();
     await runJob(USER_A, e1);
@@ -251,7 +257,7 @@ async function main() {
     // 17. A blank prompt never reaches the table: the check constraint refuses it.
     let blankState: unknown = null;
     try {
-      await queuePrompt(USER_A, { chatId, prompt: "   ", idempotencyKey: randomUUID() });
+      await queuePrompt(personal(USER_A), { chatId, prompt: "   ", idempotencyKey: randomUUID() });
     } catch (error) {
       for (let e: unknown = error; e && typeof e === "object"; e = (e as { cause?: unknown }).cause) {
         blankState ??= (e as { sqlState?: unknown }).sqlState ?? null;

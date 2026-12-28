@@ -9,9 +9,9 @@
  * effect's derived URL is refused (no such image). Costs: a few refused starts and
  * refused delivery requests. No generations, no transformations.
  *
- * It uses two made-up users, user_check_edits_a and user_check_edits_b, and deletes
- * their rows (which cascades to everything they own) before and after, even when a
- * check fails.
+ * It uses two made-up users, user_check_edits_a and user_check_edits_b, each in their
+ * Personal workspace, and deletes their workspaces and user rows before and after, even
+ * when a check fails.
  */
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
@@ -27,6 +27,8 @@ import { db } from "../prisma/db";
 
 const USER_A = "user_check_edits_a";
 const USER_B = "user_check_edits_b";
+/** A Personal workspace: the user acts in their own id (plan 09). */
+const personal = (userId: string) => ({ userId, workspaceId: userId });
 
 let failures = 0;
 function report(ok: boolean, name: string, detail: string) {
@@ -34,7 +36,9 @@ function report(ok: boolean, name: string, detail: string) {
   console.log(`${ok ? "✅" : "❌"} ${name}\n     ${detail}`);
 }
 
+/** Their Personal workspaces first (which cascades to every chat, job and asset in them), then the User rows (and their reads). */
 async function cleanUp() {
+  await db.orm.public.Workspace.where((w) => w.id.in([USER_A, USER_B])).deleteAndCount();
   return db.orm.public.User.where((u) => u.id.in([USER_A, USER_B])).deleteAndCount();
 }
 
@@ -43,7 +47,7 @@ const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000);
 
 /** A chat whose photo Cloudinary has never heard of, with its first prompt's 2 queued jobs. */
 async function newChat(userId: string) {
-  return createChatWithUpload(userId, {
+  const made = await createChatWithUpload(personal(userId), {
     upload: {
       publicId: `checks/edits-${randomUUID()}`,
       cloudinaryAssetId: randomUUID().replace(/-/g, ""),
@@ -58,6 +62,8 @@ async function newChat(userId: string) {
     prompt: "A bottle on a beach",
     idempotencyKey: randomUUID(),
   });
+  if (!made) throw new Error("createChatWithUpload made no chat");
+  return made;
 }
 
 /** A save step that reports a made-up image at generations/<id>, so finishJob runs for real without Cloudinary. */
@@ -105,10 +111,10 @@ async function main() {
     const upload = await db.orm.public.Asset.where({ chatId: chat.chatId, kind: "upload" }).first();
 
     // 1. Edits act only on the user's results in this chat.
-    const bEdit = await queueEdit(USER_B, press(chat.chatId, "edit", v1, "make it gold"));
-    const onUpload = await queueEdit(USER_A, press(chat.chatId, "edit", upload!.id, "make it gold"));
-    const crossChat = await queueEdit(USER_A, press(chat.chatId, "edit", otherAsset, "make it gold"));
-    const missing = await queueEdit(USER_A, press(chat.chatId, "remove", randomUUID(), "the cup"));
+    const bEdit = await queueEdit(personal(USER_B), press(chat.chatId, "edit", v1, "make it gold"));
+    const onUpload = await queueEdit(personal(USER_A), press(chat.chatId, "edit", upload!.id, "make it gold"));
+    const crossChat = await queueEdit(personal(USER_A), press(chat.chatId, "edit", otherAsset, "make it gold"));
+    const missing = await queueEdit(personal(USER_A), press(chat.chatId, "remove", randomUUID(), "the cup"));
     const written = await db.orm.public.Message.where({ chatId: chat.chatId, userId: USER_A }).all();
     report(
       [bEdit, onUpload, crossChat, missing].every((r) => r.kind === "not_found") && written.length === 1,
@@ -119,8 +125,8 @@ async function main() {
     // 2. The same press twice at once: one message and one job.
     const key = randomUUID();
     const twice = await Promise.all([
-      queueEdit(USER_A, press(chat.chatId, "edit", v1, "make the headline gold", key)),
-      queueEdit(USER_A, press(chat.chatId, "edit", v1, "make the headline gold", key)),
+      queueEdit(personal(USER_A), press(chat.chatId, "edit", v1, "make the headline gold", key)),
+      queueEdit(personal(USER_A), press(chat.chatId, "edit", v1, "make the headline gold", key)),
     ]);
     const editMessages = await db.orm.public.Message.where({ chatId: chat.chatId, kind: "edit" }).all();
     const queued = twice.find((r) => r.kind === "queued");
@@ -132,7 +138,7 @@ async function main() {
     const editJob = queued?.kind === "queued" ? queued.generationIds[0]! : "";
 
     // 3. One job at a time per chat, for edits too.
-    const busy = await queueEdit(USER_A, press(chat.chatId, "remove", v1b, "the cup"));
+    const busy = await queueEdit(personal(USER_A), press(chat.chatId, "remove", v1b, "the cup"));
     report(busy.kind === "busy", "3. A chat with a queued edit refuses another press", busy.kind);
 
     // 4. An Edit is an Image Generation task from the version: its start is refused here, and it saved edit-1 first.
@@ -148,14 +154,14 @@ async function main() {
     );
 
     // 5. A failed edit retries in slot 1, like any job.
-    const retry = await queueRetry(USER_A, { generationId: editJob, idempotencyKey: randomUUID() });
+    const retry = await queueRetry(personal(USER_A), { generationId: editJob, idempotencyKey: randomUUID() });
     const retryId = retry.kind === "queued" ? retry.generationId : "";
     const retryRow = await job(retryId);
     report(retry.kind === "queued" && retryRow?.slot === 1 && retryRow.retryOfId === editJob, "5. A failed edit can be retried, in slot 1", `${retry.kind}, slot ${retryRow?.slot}`);
     await runJob(USER_A, retryId);
 
     // 6. Remove is an effect: it saves the exact transformation, and Cloudinary's refusal fails it with the reason.
-    const remove = await queueEdit(USER_A, press(chat.chatId, "remove", v1b, "the cup, left!"));
+    const remove = await queueEdit(personal(USER_A), press(chat.chatId, "remove", v1b, "the cup, left!"));
     const removeJob = remove.kind === "queued" ? remove.generationIds[0]! : "";
     const removeStart = Date.now();
     await runJob(USER_A, removeJob);
@@ -174,7 +180,7 @@ async function main() {
     report(removeMessage?.prompt === "the cup, left!", "   The message keeps the words as typed", JSON.stringify(removeMessage?.prompt));
 
     // 7. An effect job whose runner died before it asked for anything fails, and is never started again.
-    const background = await queueEdit(USER_A, press(chat.chatId, "background", v1, null));
+    const background = await queueEdit(personal(USER_A), press(chat.chatId, "background", v1, null));
     const backgroundJob = background.kind === "queued" ? background.generationIds[0]! : "";
     await db.orm.public.Generation.where({ id: backgroundJob, status: "queued" }).updateAndCount({ status: "running", startedAt: minutesAgo(5) });
     const picked = await resumeStuck(USER_A, background.kind === "queued" ? background.messageId : "");
@@ -186,7 +192,7 @@ async function main() {
     );
 
     // 8. A background job that runs saves background-1 with a seed, and with no words picks its own background.
-    const background2 = await queueEdit(USER_A, press(chat.chatId, "background", v1, null));
+    const background2 = await queueEdit(personal(USER_A), press(chat.chatId, "background", v1, null));
     const background2Job = background2.kind === "queued" ? background2.generationIds[0]! : "";
     await runJob(USER_A, background2Job);
     const background2Row = await job(background2Job);
@@ -197,11 +203,11 @@ async function main() {
     );
 
     // 9. Versions: a succeeded edit is a new Asset whose parent is the version it came from, and an older version can branch.
-    const toV2 = await queueEdit(USER_A, press(chat.chatId, "edit", v1, "warmer light"));
+    const toV2 = await queueEdit(personal(USER_A), press(chat.chatId, "edit", v1, "warmer light"));
     const v2 = await complete(USER_A, toV2.kind === "queued" ? toV2.generationIds[0]! : "");
-    const toV3 = await queueEdit(USER_A, press(chat.chatId, "remove", v2, "the shadow"));
+    const toV3 = await queueEdit(personal(USER_A), press(chat.chatId, "remove", v2, "the shadow"));
     const v3 = await complete(USER_A, toV3.kind === "queued" ? toV3.generationIds[0]! : "");
-    const branch = await queueEdit(USER_A, press(chat.chatId, "edit", v1, "cooler light"));
+    const branch = await queueEdit(personal(USER_A), press(chat.chatId, "edit", v1, "cooler light"));
     const v2b = await complete(USER_A, branch.kind === "queued" ? branch.generationIds[0]! : "");
     const parents = await db.orm.public.Asset.where((a) => a.id.in([v2, v3, v2b])).all();
     const parentOf = (id: string) => parents.find((a) => a.id === id)?.parentId;

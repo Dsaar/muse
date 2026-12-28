@@ -1,7 +1,9 @@
 /**
  * Product reads: what AI Vision saw in an uploaded photo (plan 07). One row per photo,
  * keyed by its public id (uploads/<userId>/<uploadId>), made before any chat exists.
- * Every function takes the caller's userId and scopes by it (invariant 1).
+ * A read belongs to the person who uploaded the photo, not to a workspace (plan 09):
+ * every function takes that uploader's userId and scopes by it (invariant 1). Jobs pass
+ * the photo Asset's userId, so a teammate's prompt in a team chat still finds the read.
  *
  *   reading → ready (with facts) or failed (with a code), each by compare and set (invariant 4)
  *
