@@ -3,7 +3,9 @@
  *
  * Proves on the real database that Edit, Background and Remove (plan 08) queue once,
  * stay with their owner and their chat, act only on results, link each new version to
- * the one it came from, and fail cleanly when Cloudinary refuses. No AI runs: the done
+ * the one it came from, and fail cleanly when Cloudinary refuses. Plan 10 adds Make 16:9:
+ * once per image whoever presses, never on a fill, a new seed per retry, recovered as an
+ * effect, with the unique index as the backstop. No AI runs: the done
  * variations here are made by finishJob with a save step that reports a made-up image,
  * so their Cloudinary ids point at nothing. An Edit's start is refused (422), and an
  * effect's derived URL is refused (no such image). Costs: a few refused starts and
@@ -17,9 +19,11 @@ import "dotenv/config";
 import { randomUUID } from "node:crypto";
 import { EDIT_TEMPLATE } from "../lib/actions/edit";
 import { BACKGROUND_TEMPLATE, REMOVE_TEMPLATE } from "../lib/actions/effects";
+import { FILL_TEMPLATE } from "../lib/actions/fill";
 import { resultPublicId, type FindResult } from "../lib/cloudinary/generation";
 import { createChatWithUpload } from "../lib/data/chats";
-import { queueEdit, queueRetry } from "../lib/jobs/queue";
+import { insertFillMessage, queueEdit, queueFill, queueRetry } from "../lib/jobs/queue";
+import { isUniqueViolation } from "../lib/data/errors";
 import { resumeStuck } from "../lib/jobs/recover";
 import { finishJob, runJob } from "../lib/jobs/run";
 import { versionLine } from "../lib/studio/versions";
@@ -217,6 +221,99 @@ async function main() {
       "9. Each edit is a new Asset linked to its source; editing V1 again branches and leaves V1 as it was",
       `V2 ← V1 ${parentOf(v2) === v1}, V3 ← V2 ${parentOf(v3) === v2}, V2' ← V1 ${parentOf(v2b) === v1}`,
     );
+
+    // 11. Make 16:9 (plan 10): once per image, whoever presses, never on a fill.
+    const fill = (sourceAssetId: string, idempotencyKey = randomUUID()) => ({ chatId: chat.chatId, sourceAssetId, idempotencyKey });
+    const fills = () => db.orm.public.Message.where({ chatId: chat.chatId, kind: "fill169" }).all();
+    const fillB = await queueFill(personal(USER_B), fill(v1));
+    const fillUpload = await queueFill(personal(USER_A), fill(upload!.id));
+    const fillOther = await queueFill(personal(USER_A), fill(otherAsset));
+    report(
+      [fillB, fillUpload, fillOther].every((r) => r.kind === "not_found") && (await fills()).length === 0,
+      "11. Make 16:9 on another workspace's version, the product photo or another chat's version is not found, and nothing is written",
+      [fillB, fillUpload, fillOther].map((r) => r.kind).join(", "),
+    );
+
+    const race = await Promise.all([queueFill(personal(USER_A), fill(v1)), queueFill(personal(USER_A), fill(v1))]);
+    const raceQueued = race.find((r) => r.kind === "queued");
+    const raceRepeat = race.find((r) => r.kind === "repeat");
+    const fillJob = raceQueued?.kind === "queued" ? raceQueued.generationIds[0]! : "";
+    const fillMessage = raceQueued?.kind === "queued" ? raceQueued.messageId : "";
+    report(
+      !!raceQueued && raceRepeat?.kind === "repeat" && raceRepeat.messageId === fillMessage && (await fills()).length === 1,
+      "    Two presses at once with different keys make one fill message and one job, and the other gets the same message",
+      `${race.map((r) => r.kind).join(", ")}; ${(await fills()).length} fill message(s)`,
+    );
+    const fillRow0 = await db.orm.public.Message.where({ id: fillMessage }).first();
+    report(fillRow0?.prompt === null && fillRow0.variationCount === 1 && fillRow0.sourceAssetId === v1, "    The fill message has no prompt, 1 variation, and V1 as its source", `${fillRow0?.prompt} ${fillRow0?.variationCount}`);
+
+    const editWhileFill = await queueEdit(personal(USER_A), press(chat.chatId, "edit", v1b, "gold"));
+    const fillWhileFill = await queueFill(personal(USER_A), fill(v1));
+    const otherFillWhileFill = await queueFill(personal(USER_A), fill(v1b));
+    report(
+      editWhileFill.kind === "busy" && fillWhileFill.kind === "repeat" && fillWhileFill.messageId === fillMessage && otherFillWhileFill.kind === "busy",
+      "    While it's queued, an edit or another image's fill is busy, and pressing again on V1 is a repeat",
+      `edit ${editWhileFill.kind}, same image ${fillWhileFill.kind}, other image ${otherFillWhileFill.kind}`,
+    );
+
+    await runJob(USER_A, fillJob);
+    const fillRow = await job(fillJob);
+    report(
+      fillRow?.status === "failed" &&
+        fillRow.errorCode === "provider_refused" &&
+        fillRow.promptTemplate === FILL_TEMPLATE &&
+        /^b_gen_fill:seed_\d+,c_pad,w_1778,h_1000$/.test(fillRow.providerPrompt ?? "") &&
+        !fillRow.providerTaskId,
+      "    The fill runs as an effect: it saves fill-1 (16:9 of the 800 × 1000 source), and a refusal fails it",
+      `${fillRow?.status} ${fillRow?.errorCode}; ${fillRow?.providerPrompt}`,
+    );
+
+    const afterFail = await queueFill(personal(USER_A), fill(v1));
+    const fillRetry = await queueRetry(personal(USER_A), { generationId: fillJob, idempotencyKey: randomUUID() });
+    const fillRetryId = fillRetry.kind === "queued" ? fillRetry.generationId : "";
+    await runJob(USER_A, fillRetryId);
+    const fillRetryRow = await job(fillRetryId);
+    report(
+      afterFail.kind === "repeat" &&
+        afterFail.messageId === fillMessage &&
+        fillRetryRow?.messageId === fillMessage &&
+        fillRetryRow.slot === 1 &&
+        !!fillRetryRow.providerPrompt &&
+        fillRetryRow.providerPrompt !== fillRow?.providerPrompt &&
+        (await fills()).length === 1,
+      "    After a failure, Make 16:9 is still a repeat; Retry runs in the same message with a new seed",
+      `${afterFail.kind}; retry ${fillRetryRow?.status}, ${fillRetryRow?.providerPrompt}`,
+    );
+
+    const toFillV2 = await queueFill(personal(USER_A), fill(v2));
+    const filled = await complete(USER_A, toFillV2.kind === "queued" ? toFillV2.generationIds[0]! : "");
+    const filledRow = await db.orm.public.Asset.where({ id: filled }).first();
+    const editFill = await queueEdit(personal(USER_A), press(chat.chatId, "edit", filled, "gold"));
+    const fillFill = await queueFill(personal(USER_A), fill(filled));
+    report(
+      filledRow?.parentId === v2 && editFill.kind === "not_found" && fillFill.kind === "not_found",
+      "    A succeeded fill is a new Asset whose parent is its source, and it can't be edited or filled",
+      `parent is V2 ${filledRow?.parentId === v2}; edit ${editFill.kind}, fill ${fillFill.kind}`,
+    );
+
+    const stuckFill = await queueFill(personal(USER_A), fill(v1b));
+    const stuckFillJob = stuckFill.kind === "queued" ? stuckFill.generationIds[0]! : "";
+    await db.orm.public.Generation.where({ id: stuckFillJob, status: "queued" }).updateAndCount({ status: "running", startedAt: minutesAgo(5) });
+    const pickedFill = await resumeStuck(USER_A, stuckFill.kind === "queued" ? stuckFill.messageId : "");
+    const stuckFillRow = await job(stuckFillJob);
+    report(
+      pickedFill === 1 && stuckFillRow?.status === "failed" && stuckFillRow.errorCode === "start_unknown",
+      "    Recovery reads a fill as an effect: overdue and never asked, it fails and is not started",
+      `${pickedFill} picked up, now ${stuckFillRow?.status} ${stuckFillRow?.errorCode}`,
+    );
+
+    let backstop = "no error";
+    try {
+      await db.transaction((tx) => insertFillMessage(tx, personal(USER_A), fill(v1)));
+    } catch (error) {
+      backstop = isUniqueViolation(error) ? "23505" : String(error);
+    }
+    report(backstop === "23505", "    A second fill message for V1, written past the queue, is refused by message_fill169_once", backstop);
   } finally {
     console.log(`\nCleaning up: ${await cleanUp()} user row(s) deleted`);
     await db.close();

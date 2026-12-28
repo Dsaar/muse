@@ -15,7 +15,7 @@ import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
 import { findUpload, signUpload, uploadPublicId, type UploadTicket } from "@/lib/cloudinary/uploads";
 import { chatTitle, createChatWithUpload } from "@/lib/data/chats";
 import { readyFacts, startRead } from "@/lib/data/product-reads";
-import { queueEdit, queuePrompt, queueRetry } from "@/lib/jobs/queue";
+import { queueEdit, queueFill, queuePrompt, queueRetry } from "@/lib/jobs/queue";
 import { runRead } from "@/lib/jobs/read";
 import { runJob, runJobs } from "@/lib/jobs/run";
 import { editKinds, editRules, hasWords, PROMPT_MAX_LENGTH } from "@/lib/studio/rules";
@@ -181,6 +181,27 @@ export async function sendEdit(input: unknown): Promise<ChatActionResult> {
   }
 
   const result = await queueEdit(session, parsed.data);
+  if (result.kind === "not_found") return { ok: false, error: "That version isn't available anymore." };
+  if (result.kind === "busy") return { ok: false, error: "Wait for the current images to finish." };
+  if (result.kind === "queued") after(() => runJobs(session.workspaceId, result.generationIds));
+
+  refresh();
+  return { ok: true };
+}
+
+const makeFillInput = z.object({ chatId: z.uuid(), sourceAssetId: z.uuid(), idempotencyKey: idempotencyKeySchema });
+
+/**
+ * Make 16:9 on one version (plan 10): a generative fill, run once per image and saved, so
+ * every later 16:9 view and download reuses it. Pressing again, from anyone in the
+ * workspace, starts nothing. One job at a time per chat.
+ */
+export async function makeFill(input: unknown): Promise<ChatActionResult> {
+  const session = await requireWorkspace();
+  const parsed = makeFillInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Couldn't make the 16:9 version." };
+
+  const result = await queueFill(session, parsed.data);
   if (result.kind === "not_found") return { ok: false, error: "That version isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for the current images to finish." };
   if (result.kind === "queued") after(() => runJobs(session.workspaceId, result.generationIds));

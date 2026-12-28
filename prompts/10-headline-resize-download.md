@@ -109,7 +109,7 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
   - the download URL answers 200 with `image/jpeg` and `Content-Disposition` naming `<name>.jpg`
 
   (check: `npm run check:effects` ✅)
-- [ ] 3. Fill as a job:
+- [x] 3. Fill as a job:
   - `engineFor("fill169")` is `effect`, and `planJob` builds `fillEffect` from the source's size
   - `insertFillMessage` and `queueFill` work as described, the 23505 lookup by source is in place, and `insertEditMessage` refuses fill results
   - the `makeFill` action
