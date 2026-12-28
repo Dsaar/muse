@@ -26,10 +26,11 @@ export function TopNavLink({ href, icon: Icon, active = false, children }: TopNa
 
 export function CreditsPill({ credits, className }: { credits: number; className?: string }) {
   return (
-    <span className={cn("inline-flex h-9 shrink-0 items-center gap-2.5 rounded-full bg-mint-wash px-4 font-mono text-nav uppercase tracking-normal", className)}>
+    <span className={cn("inline-flex h-9 shrink-0 items-center gap-2.5 rounded-full bg-mint-wash px-3 font-mono text-nav uppercase tracking-normal md:px-4", className)}>
       <Zap aria-hidden className="size-5 text-teal" fill="currentColor" strokeWidth={1.5} />
       {credits}
-      <span className="max-lg:sr-only">credits</span>
+      {/* The word shows from 1280 px, where the team switcher has moved to the sidebar (plan 09). */}
+      <span className="max-xl:sr-only">credits</span>
     </span>
   );
 }
@@ -78,7 +79,7 @@ export function AppHeader({ active, credits, account, unreadNotifications, class
   return (
     <header
       className={cn(
-        "flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line bg-paper px-4 py-3 shadow-panel",
+        "flex flex-wrap items-center gap-x-3 gap-y-3 rounded-2xl md:gap-x-4 lg:gap-x-6 border border-line bg-paper px-4 py-3 shadow-panel",
         "md:grid md:h-18.5 md:grid-cols-[4fr_auto_5fr] md:px-6 md:py-0 xl:px-10",
         className,
       )}
@@ -88,7 +89,7 @@ export function AppHeader({ active, credits, account, unreadNotifications, class
         <Logo markOnly className="lg:hidden" />
       </Link>
 
-      <nav aria-label="Main" className="order-last flex w-full gap-2 md:order-none md:w-auto md:gap-3 xl:gap-7">
+      <nav aria-label="Main" className="order-last flex w-full gap-2 md:order-none md:w-auto lg:gap-3 xl:gap-7">
         <TopNavLink href="/studio" icon={Box} active={active === "studio"}>
           Studio
         </TopNavLink>
@@ -97,7 +98,7 @@ export function AppHeader({ active, credits, account, unreadNotifications, class
         </TopNavLink>
       </nav>
 
-      <div className="ml-auto flex items-center gap-3 md:ml-0 md:justify-self-end md:gap-4 xl:gap-8">
+      <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end lg:gap-4 xl:gap-8">
         {credits === undefined ? null : <CreditsPill credits={credits} />}
         <NotificationButton unread={unreadNotifications} />
         {account}

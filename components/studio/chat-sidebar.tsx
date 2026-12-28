@@ -8,8 +8,9 @@ import { Panel } from "@/components/ui/panel";
 import { AccountMenu } from "./account-menu";
 import { ChatList } from "./chat-list";
 import { ChatListSkeleton } from "./skeletons";
+import { TeamSwitcher } from "./team-switcher";
 
-/** New chat, the recent chats and the account menu. Desktop only; below 1280 px the list opens in a sheet and the header holds the account menu. */
+/** New chat, the recent chats, the team switcher and the account menu. Desktop only; below 1280 px the list opens in a sheet and the header holds the switcher and the account menu. */
 export function ChatSidebar() {
   return (
     <Panel label="Chats" inset="frame" className="min-h-0 max-xl:hidden">
@@ -25,7 +26,8 @@ export function ChatSidebar() {
           </Suspense>
         </div>
         <Divider className="mt-4" />
-        <div className="mt-3">
+        <div className="mt-3 flex flex-col gap-1">
+          <TeamSwitcher variant="sidebar" />
           <AccountMenu variant="sidebar" />
         </div>
         <Barcode seed="admuse-studio" bars={40} className="mt-4 h-4 w-32 self-start pl-6" />

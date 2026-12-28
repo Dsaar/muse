@@ -2,7 +2,8 @@
 
 import { ClerkLoaded, ClerkLoading, UserButton } from "@clerk/nextjs";
 import { ChevronsUpDown } from "lucide-react";
-import { useSyncExternalStore, type ComponentProps } from "react";
+import type { ComponentProps } from "react";
+import { useHydrated } from "./use-hydrated";
 
 type Elements = NonNullable<NonNullable<ComponentProps<typeof UserButton>["appearance"]>["elements"]>;
 
@@ -35,22 +36,6 @@ const sidebar: Elements = {
   userButtonOuterIdentifier: "truncate p-0 text-sm font-medium text-ink",
   userButtonAvatarBox: "size-10",
 };
-
-const noSubscribe = () => () => {};
-
-/**
- * False on the server and during hydration, true after. ClerkLoaded reads Clerk's live
- * state, and the header streams in through Suspense, often after clerk-js has loaded: the
- * browser would then render the UserButton where the server sent the placeholder, a
- * hydration mismatch. Rendering the placeholder until hydration is done keeps both the same.
- */
-function useHydrated() {
-  return useSyncExternalStore(
-    noSubscribe,
-    () => true,
-    () => false,
-  );
-}
 
 /**
  * The signed in user's menu. In the header it's the avatar; at the bottom of the

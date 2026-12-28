@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
 import { Ellipsis } from "lucide-react";
 import { cn } from "@/components/ui/cn";
 import { IconButton } from "@/components/ui/icon-button";
@@ -13,13 +14,15 @@ import { LocalTime } from "./local-time";
 export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
   const chats = useChats();
   const { chatId } = useParams<{ chatId?: string }>();
+  // The list is the open workspace's (plan 09): a team's starts empty.
+  const { orgId } = useAuth();
 
   if (chats === null) {
     return <p className="py-6 font-mono text-code uppercase text-ink-subtle">Couldn&apos;t load chats</p>;
   }
 
   if (chats.length === 0) {
-    return <p className="py-6 font-mono text-code uppercase text-ink-subtle">No chats yet</p>;
+    return <p className="py-6 font-mono text-code uppercase text-ink-subtle">{orgId ? "No team chats yet" : "No chats yet"}</p>;
   }
 
   return (

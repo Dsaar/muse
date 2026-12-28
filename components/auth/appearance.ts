@@ -49,6 +49,25 @@ export const localization: Localization = {
   formFieldInputPlaceholder__lastName: "Last name",
   dividerText: "or",
   signIn: { start: { actionText: "New to AdMuse?", actionLink: "Sign up" } },
+  // Clerk Organizations are "teams" here, and the personal account is "Personal" (plan 09).
+  formFieldLabel__organizationName: "Team name",
+  // Labels are screen reader only (app/clerk.css), so the placeholder is what people see.
+  formFieldInputPlaceholder__organizationName: "Team name",
+  organizationSwitcher: {
+    personalWorkspace: "Personal",
+    notSelected: "No team selected",
+    action__createOrganization: "Create team",
+    action__manageOrganization: "Manage team",
+  },
+  createOrganization: { title: "Create team", formButtonSubmit: "Create team" },
+  organizationProfile: {
+    navbar: { title: "Team", description: "Manage your team." },
+    profilePage: {
+      title: "Team profile",
+      dangerSection: { leaveOrganization: { title: "Leave team" }, deleteOrganization: { title: "Delete team" } },
+    },
+    invitePage: { title: "Invite people", subtitle: "Invite people to this team." },
+  },
 };
 
 /** Sign in and sign up. Field and button heights come from the page (AuthShell sets the --auth-* variables). */
