@@ -1,6 +1,6 @@
 # AdMuse data model
 
-Status: built (design session and plan 04, 23 Dec 2026; `ProductRead` and the saved prompt added by plan 07's migration `20261225T0551_art_direction`; plan 08's edits and versions needed no change). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
+Status: built (design session and plan 04, 23 Dec 2026; `ProductRead` and the saved prompt added by plan 07's migration `20261225T0551_art_direction`; plan 08's edits and versions needed no change; `Workspace` and `workspaceId` on every chat table added by plan 09's migration `20261228T0545_teams`, approved with the user). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
 
 Change this model only with the user, and with a migration (AGENTS.md).
 
@@ -9,23 +9,27 @@ Change this model only with the user, and with a migration (AGENTS.md).
 | Remembered | Table |
 |---|---|
 | Who the user is (the Clerk id only) | `User` |
+| Where things live: a person's Personal workspace or a team (the Clerk id only, plan 09) | `Workspace` |
 | Chats: title, the picked image, last activity | `Chat` |
 | Each prompt or pill press | `Message` |
 | Each AI job (the queue) | `Generation` |
 | Every image: the product photo and every AI result | `Asset` |
-| Generations used and credits granted, per user per period (the fast counter) | `Usage` |
+| Generations used and credits granted, per workspace per period (the fast counter) | `Usage` |
 | Every credit movement: charge, refund, grant, adjustment (the ledger, append only) | `CreditEntry` |
 | What AI Vision saw in each uploaded photo (plan 07) | `ProductRead` |
 
-**Never stored, always derived:** email, name and plan (Clerk owns them), crops, formats, signed URLs and download links, alt text, the assistant's status lines, version numbers, and the link to an image's 16:9 fill.
+**Never stored, always derived:** email, name and plan, team names, members, roles and invitations, and the sender names shown on team prompts (Clerk owns them all), crops, formats, signed URLs and download links, alt text, the assistant's status lines, version numbers, and the link to an image's 16:9 fill.
 
 ## Diagram
 
 ```mermaid
 erDiagram
-  User ||--o{ Chat : owns
-  User ||--o{ Usage : "counts per period"
-  User ||--o{ CreditEntry : ledger
+  Workspace ||--o{ Chat : "holds (cascade)"
+  Workspace ||--o{ Usage : "counts per period"
+  Workspace ||--o{ CreditEntry : ledger
+  User ||--o{ Chat : "created (no action)"
+  User ||--o{ Message : "sent (no action)"
+  User ||--o{ ProductRead : "uploaded (cascade)"
   Chat ||--o{ Message : has
   Chat ||--|{ Asset : "holds one upload and its results"
   Chat |o--o| Asset : "selectedAssetId"
@@ -41,9 +45,16 @@ erDiagram
     timestamptz createdAt
     timestamptz deletedAt "set by user.deleted webhook"
   }
+  Workspace {
+    text id PK "Clerk user id (personal) or org id (team)"
+    enum kind "personal team"
+    timestamptz createdAt
+    timestamptz deletedAt "set by organization.deleted webhook, later"
+  }
   Chat {
     uuid id PK
-    text userId FK
+    text workspaceId FK
+    text userId FK "creator"
     text title "1 to 60"
     uuid selectedAssetId FK "nullable, same chat"
     timestamptz createdAt
@@ -52,7 +63,8 @@ erDiagram
   }
   Message {
     uuid id PK
-    text userId FK
+    text workspaceId FK "with chatId"
+    text userId FK "sender"
     uuid chatId FK
     enum kind "generate edit background remove fill169"
     text prompt "nullable, max 500, checked per kind"
@@ -63,7 +75,8 @@ erDiagram
   }
   Generation {
     uuid id PK "also the Cloudinary id generations/id"
-    text userId FK
+    text workspaceId FK "with messageId"
+    text userId FK "who pressed"
     uuid messageId FK "cascade from Message"
     smallint slot
     uuid retryOfId FK "unique"
@@ -79,7 +92,8 @@ erDiagram
   }
   Asset {
     uuid id PK
-    text userId FK
+    text workspaceId FK "with chatId"
+    text userId FK "uploader or presser"
     uuid chatId FK
     enum kind "upload generated"
     uuid generationId FK "unique, set iff generated"
@@ -96,14 +110,15 @@ erDiagram
     timestamptz createdAt
   }
   Usage {
-    text userId PK
+    text workspaceId PK
     date periodStart PK "1st of the UTC month for now"
     int used "0 or more"
     int granted "0 or more"
   }
   CreditEntry {
     uuid id PK
-    text userId FK
+    text workspaceId FK "whose pool"
+    text userId FK "nullable, who caused it"
     date periodStart
     enum reason "charge refund grant adjustment"
     int delta "signed"
@@ -118,33 +133,43 @@ erDiagram
 ### User
 
 - `id` text, primary key: the Clerk user id. `createdAt`. `deletedAt`, nullable, set by the `user.deleted` webhook.
-- Inserted with the user's first write (insert, do nothing on conflict). Nothing else is copied from Clerk, so nothing can go stale.
+- Inserted with the user's first write (insert, do nothing on conflict), wherever it happens, so a teammate's first prompt in a team chat inserts it too. Nothing else is copied from Clerk, so nothing can go stale.
+- **Changed in plan 09:** `User` is no longer the cascade root for chats. Every author link to it (`Chat`, `Message`, `Generation`, `Asset`, `CreditEntry`) is `NO ACTION`, so deleting a person can never delete a team's work. `ProductRead` still cascades, because a read belongs to its uploader.
+
+### Workspace (plan 09)
+
+- `id` text, primary key: the Clerk user id for a Personal workspace, or the Clerk organization id (`org_…`) for a team. `kind` enum: `personal`, `team`. `createdAt`. `deletedAt`, nullable, for the `organization.deleted` webhook (not built).
+- Check `workspace_id_matches_kind`: a personal id starts with `user_`, a team id with `org_` (23514 otherwise).
+- Inserted with the first write in it (insert, do nothing on conflict, `ensureActor` in `lib/data/identity.ts`). Nothing else is copied from Clerk: not the team's name, members or roles.
+- The session decides which workspace is open: `orgId ?? userId` from Clerk's signed session token (`requireWorkspace()` in `lib/auth.ts`). It never comes from the browser.
+- The cascade root for everything made in it: `Chat` (and through it messages, jobs and assets), `Usage` and `CreditEntry`.
+- The migration made one `personal` row per existing user and moved every existing row into its owner's Personal workspace.
 
 ### Chat
 
-- `id` uuid. `userId` → User (cascade). `title` text, 1 to 60 characters: it starts as the first prompt cut to 60, and the user can rename it. `selectedAssetId`, nullable. `createdAt`. `lastActivityAt`, bumped when a message is sent or a job finishes. `deletedAt`, nullable.
-- Unique (`id`, `userId`): the target of the children's composite foreign keys.
+- `id` uuid. `workspaceId` → Workspace (cascade). `userId` → User (`NO ACTION`): who created it. `title` text, 1 to 60 characters: it starts as the first prompt cut to 60, and the user can rename it. `selectedAssetId`, nullable. `createdAt`. `lastActivityAt`, bumped when a message is sent or a job finishes. `deletedAt`, nullable.
+- Unique (`id`, `workspaceId`): the target of the children's composite foreign keys (plan 09; it was (`id`, `userId`)).
 - `selectedAssetId` uses a composite foreign key (`id`, `selectedAssetId`) → Asset (`chatId`, `id`), so the picked image must belong to this chat. **Changed in plan 04:** the key is `NO ACTION`, not `SET NULL`. Postgres would null `Chat.id` too, and Prisma 8 has no `SET NULL (column)` form. Deleting a chat or an account still works. Deleting a picked asset on its own is refused (23503), so a future flow that deletes one asset clears the pick in the same transaction.
-- Index (`userId`, `lastActivityAt` desc) where `deletedAt` is null, for the sidebar.
+- Index (`workspaceId`, `lastActivityAt` desc) where `deletedAt` is null, for the sidebar.
 - The product photo is the chat's single `upload` Asset, not a column here, which avoids a Chat ↔ Asset cycle on insert. A new photo means a new chat.
 
 ### Message
 
 One row per prompt or pill press. Every paid action is a message (Generate, Edit, Background, Remove, Make 16:9), so there is one way to start a job and one way to count it.
 
-- `id` uuid. `userId`, `chatId`, with a composite foreign key (`chatId`, `userId`) → Chat.
+- `id` uuid. `workspaceId`, `chatId`, with a composite foreign key (`chatId`, `workspaceId`) → Chat (cascade), so a message is always in its chat's workspace (23503 otherwise). `userId` → User (`NO ACTION`): who sent it, shown on the prompt in team chats.
 - `kind` enum: `generate`, `edit`, `background`, `remove`, `fill169`.
 - `prompt` text, at most 500 characters. A check per kind: `edit` and `remove` need a prompt, `generate` and `background` may have one, and `fill169` has none. **Changed in plan 07:** a `generate` prompt may be null (the user typed nothing, and the ad is art directed from the photo), and no prompt may be blank (`message_prompt_not_blank`).
 - `sourceAssetId` → Asset in the same chat, required. Generate acts on the upload, and every other kind acts on a result. `queueEdit` checks that the source is a `generated` Asset of the user in that chat, since the foreign key alone would also allow the upload (plan 08).
 - `variationCount` smallint, 1 to 4, and exactly 1 unless the kind is `generate`.
-- `idempotencyKey` text, unique (`userId`, `idempotencyKey`): one key per press, made by the composer. `createdAt`.
+- `idempotencyKey` text, unique (`userId`, `idempotencyKey`): one key per press, made by the composer, so a key stays per person in a team. `createdAt`.
 - Unique partial (`sourceAssetId`) where `kind = 'fill169'`: Make 16:9 runs once per image. A failed fill is retried inside the same message, so the index never blocks a retry.
 - No status column: a message's state, and the assistant's line, come from its jobs. Index (`chatId`, `createdAt`) for the conversation.
 
 ### Generation (the queue)
 
-- `id` uuid, which is also the Cloudinary public id `generations/<id>`. `userId` → User (cascade).
-- `messageId`, required, with a composite foreign key (`messageId`, `userId`) → Message that cascades, so a purged chat takes its jobs with it.
+- `id` uuid, which is also the Cloudinary public id `generations/<id>`. `userId` → User (`NO ACTION`): who pressed it, so a teammate's retry is theirs.
+- `workspaceId` and `messageId`, required, with a composite foreign key (`messageId`, `workspaceId`) → Message that cascades, so a purged chat takes its jobs with it. Jobs, recovery and the sweeper scope by `workspaceId`.
 - `slot` smallint: which variation tile, 1 to the message's variation count.
 - `retryOfId` → Generation, unique. A failed job is retried at most once, and the retry takes its slot. The transaction that creates the retry checks that the original failed, because a check constraint can't read another row.
 - `status` enum: `queued`, `running`, `succeeded`, `failed`. It moves only by compare and set.
@@ -156,13 +181,13 @@ One row per prompt or pill press. Every paid action is a message (Generate, Edit
 - For Background and Remove (plan 08), `providerPrompt` holds the exact effect transformation (like `e_gen_remove:prompt_the%20shadow;remove-shadow_true`), `promptTemplate` is `background-1` or `remove-1`, and `providerTaskId` stays null, because an effect has no task. For Edit the template is `edit-1`.
 - `createdAt`, `startedAt`, `finishedAt`. There is no refund column, because a refund is a `CreditEntry`.
 - Checks: `startedAt` is null while queued. `finishedAt` is set exactly when the job has succeeded or failed. The error fields are set only when failed.
-- Indexes: (`messageId`, `userId`) for polling, which Prisma creates for the composite foreign key (so there's no separate `messageId` index), and partial (`status`, `startedAt`) where queued or running, for the sweeper.
+- Indexes: (`messageId`, `workspaceId`) for polling, which Prisma creates for the composite foreign key (so there's no separate `messageId` index), and partial (`status`, `startedAt`) where queued or running, for the sweeper.
 
 ### Asset
 
 Every image: the uploaded product photo and every AI result.
 
-- `id` uuid. `userId`, `chatId`, with a composite foreign key to Chat (cascade). Unique (`chatId`, `id`).
+- `id` uuid. `workspaceId`, `chatId`, with a composite foreign key (`chatId`, `workspaceId`) to Chat (cascade). Unique (`chatId`, `id`). `userId` → User (`NO ACTION`): the uploader for the photo, whoever pressed for a result. The photo stays in the uploader's Cloudinary folder (`uploads/<userId>/…`), and jobs find its `ProductRead` through this `userId`.
 - `kind` enum: `upload`, `generated`. A unique partial index on (`chatId`) where `kind = 'upload'` allows one fixed product photo per chat.
 - `generationId` → Generation, unique, set exactly when `kind = 'generated'` (a check).
 - `parentId` → Asset in the same chat. It is null exactly for the upload. For a result, it is the image its message acted on, so every chat is a tree rooted at its product photo, and the tree may branch.
@@ -172,18 +197,18 @@ Every image: the uploaded product photo and every AI result.
 
 ### Usage (the fast counter)
 
-- Primary key (`userId`, `periodStart`). `periodStart` is the 1st of the UTC month for now. One function in `lib/entitlements.ts` computes it, so it can follow Clerk's billing period later with no schema change.
+- Primary key (`workspaceId`, `periodStart`), `workspaceId` → Workspace (cascade). **Changed in plan 09:** keyed by workspace, not by person, so a team has its own monthly pool shared by its members (the user's choice). Until billing, a team shows the same placeholder plan as Personal. `periodStart` is the 1st of the UTC month for now. One function in `lib/entitlements.ts` computes it, so it can follow Clerk's billing period later with no schema change.
 - `used` int, 0 or more: generations charged minus refunded in this period.
 - `granted` int, 0 or more: extra credits from grants and adjustments in this period. It is 0 today, because nothing grants yet.
 - The plan limit is not stored. It comes from Clerk `has()` through `lib/entitlements.ts` on each request. Credits left = limit + `granted` − `used`.
 
 ### CreditEntry (the ledger, append only)
 
-- `id` uuid. `userId` → User (cascade). `periodStart`. `reason` enum: `charge`, `refund`, `grant`, `adjustment`. `delta` int, signed. `generationId` → Generation, nullable, set to null when the job is deleted, so a purged chat keeps its money history. `note` text, at most 200 characters, required for `grant` and `adjustment`. `createdAt`.
-- Never updated or deleted, except when the account is deleted (cascade).
+- `id` uuid. `workspaceId` → Workspace (cascade): whose pool moved. `userId` → User, nullable, `NO ACTION`: who caused it (null for a grant to a team). `periodStart`. `reason` enum: `charge`, `refund`, `grant`, `adjustment`. `delta` int, signed. `generationId` → Generation, nullable, set to null when the job is deleted, so a purged chat keeps its money history. `note` text, at most 200 characters, required for `grant` and `adjustment`. `createdAt`.
+- Never updated or deleted, except when its workspace is deleted (cascade).
 - Checks: a `charge` has `delta` more than 0. A `refund` has `delta` less than 0. A `grant` has `delta` more than 0. An `adjustment` has a non-zero `delta`. **Changed in plan 04:** charges and refunds no longer require a `generationId` in the database, because purging a chat sets it to null and the purge failed with 23514. The code that writes them always sets it.
 - Unique partial (`generationId`, `reason`) where `generationId` is not null: at most one charge and one refund per job, so a second refund fails with 23505.
-- Index (`userId`, `periodStart`), for the audit and a future credit history page.
+- Index (`workspaceId`, `periodStart`), for the audit and a future credit history page.
 
 ### ProductRead (plan 07)
 
@@ -199,16 +224,18 @@ What AI Vision saw in one uploaded photo, read once right after upload, before a
 ## Rules that span tables
 
 - **Until billing (plan 06).** Generations are stored with `cost = 0`, and nothing writes `Usage` or `CreditEntry`. The charge below goes into the same transactions that queue the jobs (`lib/jobs/queue.ts`), and the refund into `failJob` (`lib/jobs/run.ts`).
-- **Charge.** In the transaction that inserts the Message and its Generations, run one `db.raw.sql` statement: `insert … on conflict (userId, periodStart) do update set used = used + cost where used + cost <= limit + granted returning used`. If no row comes back, roll back, and tell the user how many credits are left. In the same transaction, insert one `charge` CreditEntry per paid job. It is all or nothing, and the variation picker is capped at what is left.
+- **Ownership (plan 09).** Every read and write filters by the session's workspace. A teammate's Personal chats and other teams' chats are other workspaces, so they're 404, the same as missing. The composite keys make a row in another workspace than its chat impossible to write.
+- **Charge.** In the transaction that inserts the Message and its Generations, run one `db.raw.sql` statement on the workspace's row: `insert … on conflict (workspaceId, periodStart) do update set used = used + cost where used + cost <= limit + granted returning used`. If no row comes back, roll back, and tell the user how many credits are left. In the same transaction, insert one `charge` CreditEntry per paid job. It is all or nothing, and the variation picker is capped at what is left.
 - **Repeat press.** A 23505 on the message insert returns the existing message and charges nothing.
 - **Refund.** In the same transaction as the compare and set to `failed`, subtract `cost` from `used` in the period of the job's **charge** entry (not the current period), and insert a `refund` entry of `-cost` for that period.
 - **Grant or adjustment.** There's no UI yet, so this will be an admin script. One transaction changes `Usage.granted` and inserts the entry with a note.
 - **Plan change.** The count stays and only the limit changes. A downgrade over the new limit blocks until the next period starts.
-- **Free history.** Free users see chats active in the last 30 days, a `lastActivityAt` filter with the window from `lib/entitlements.ts`. Older chats open as a 404, nothing is deleted, and upgrading brings them back.
+- **Free history.** Free workspaces see chats active in the last 30 days, a `lastActivityAt` filter with the window from `lib/entitlements.ts`. Older chats open as a 404, nothing is deleted, and upgrading brings them back.
 - **Versions.** History may branch, because any image can be edited. A version number is the steps back through `parentId` to the original variation, computed when the chat loads, so two branches can both have a v3.
 - **Delete a chat.** Setting `deletedAt` makes the chat a 404 at once. Once it has no queued or running job, the sweeper first deletes its Cloudinary images [network]. Then it deletes the chat [transaction], which cascades to its messages, jobs and assets. The chat's `CreditEntry` rows stay, with `generationId` set to null, so the ledger and the audit are unaffected. No credits come back.
-- **Delete an account.** `POST /api/webhooks/clerk` checks the signature with `verifyWebhook` from `@clerk/nextjs` (no new dependency) and handles `user.deleted` by setting `User.deletedAt`. The sweeper deletes the user's Cloudinary images, then deletes the `User` row, which cascades through every table. The route is signed by Clerk, not by a session, so `check:auth` needs one listed exception for it.
-- **Audit** (`npm run audit:credits`). For each (`userId`, `periodStart`), `used` must equal the sum of `delta` over `charge` and `refund` entries, and `granted` must equal the sum over `grant` and `adjustment` entries. Among jobs that still exist, each job with cost more than 0 has exactly one charge, and each failed one has exactly one refund.
+- **Delete an account.** `POST /api/webhooks/clerk` checks the signature with `verifyWebhook` from `@clerk/nextjs` (no new dependency) and handles `user.deleted` by setting `User.deletedAt`. **Changed in plan 09:** the sweeper deletes the images of the user's Personal workspace, then deletes that `Workspace` row, which cascades through their own chats. The `User` row stays as a tombstone while their prompts remain in teams (shown as "Former member"), because author links are `NO ACTION`.
+- **Delete a team (plan 09, not built).** The `organization.deleted` webhook sets `Workspace.deletedAt`. Until then a deleted team's chats can't be reached, because no session can name it. The sweeper deletes its images, then the `Workspace` row, which cascades to its chats, messages, jobs, assets, usage and ledger. The route is signed by Clerk, not by a session, so `check:auth` needs one listed exception for it.
+- **Audit** (`npm run audit:credits`). For each (`workspaceId`, `periodStart`), `used` must equal the sum of `delta` over `charge` and `refund` entries, and `granted` must equal the sum over `grant` and `adjustment` entries. Among jobs that still exist, each job with cost more than 0 has exactly one charge, and each failed one has exactly one refund.
 
 ## View fields and where they come from
 
@@ -217,16 +244,16 @@ The studio's view types are in `lib/data/types.ts`.
 - `ImageRef`: signed from `publicId` and `version`, with sizes from `width` and `height`. `alt` is built from the message prompt, or is "Product photo" for the upload.
 - `Asset`: `parentId` is the column. `fill169` is the result of that image's `fill169` message. A 16:9 download uses the fill's pixels with the headline of the image the user picked.
 - `Generation`: `id`, `status` and `finishedAt` are columns. `asset` comes through `Asset.generationId`. `refunded` is true when a `refund` CreditEntry exists for the job.
-- `Message`: its columns, and `generations` is the newest job in each slot.
+- `Message`: its columns, and `generations` is the newest job in each slot. `senderId` is its `userId`, and in a team chat `sender` holds Clerk's first name and photo ("You" for the viewer, "Teammate" when Clerk doesn't answer in 3 s, "Former member" when Clerk no longer knows the id), read on each chat load by `lib/clerk/people.ts` (plan 09).
 - `MessageStatus` (the poll): the message id with the `id` and `status` of the newest job in each slot.
 - `ChatSummary` and `Chat`: `thumb` and `product` are the upload asset, and `updatedAt` is `lastActivityAt`.
-- `Usage`: `used` comes from the current period's Usage row, or 0 when there is none. Plan, limit and `maxVariations` come from entitlements, and the limit shown is the plan limit plus `granted`.
+- `Usage`: `used` comes from the open workspace's current period Usage row, or 0 when there is none. Plan, limit and `maxVariations` come from entitlements, and the limit shown is the plan limit plus `granted`.
 
 **Type changes for the database plan:** `Message.kind` widens to five values, `Message.prompt` becomes `string | null`, and `Message.sourceAssetId` becomes required.
 
 ## How the model keeps the design invariants
 
-1. **Ownership.** `userId` is on every table, children reach their chat through composite foreign keys, and every query filters by `userId`.
+1. **Ownership.** `workspaceId` is on every chat table, children reach their chat through composite foreign keys on it, and every query filters by it (plan 09; it was `userId`). `userId` records who acted.
 2. **Credits move only in a transaction.** The conditional upsert on `Usage` and the `CreditEntry` inserts run in the same transaction as the Message and Generation inserts.
 3. **Idempotency.** `Message.idempotencyKey` is unique per user and `Generation.idempotencyKey` is unique, caught as 23505. Unique (`generationId`, `reason`) on `CreditEntry` backs it up for money, so a job can never be charged or refunded twice.
 4. **Status moves forward only.** An enum, compare and set on status, checks on the timestamps, and the refund in the same transaction as the failure.
@@ -241,7 +268,9 @@ The studio's view types are in `lib/data/types.ts`.
 
 - One `Asset` table for uploads and results, so a job's source always points at one table.
 - Every paid action is a `Message`, so there is one way to start and count a job.
-- `userId` on every table, so the "not yours" 404 is one WHERE clause everywhere.
+- `workspaceId` on every chat table, so the "not in your workspace" 404 is one WHERE clause everywhere (plan 09; it was `userId`).
+- A workspace is a Clerk id from the session, a thin `Workspace` row is its cascade root, and `userId` keeps meaning who acted (plan 09).
+- A team's credits are its own pool (plan 09, the user's choice).
 - One fixed product photo per chat, so every result traces back to the same photo.
 - A retry is a new job in the same message and slot, retried at most once per failure.
 - The cost is stored on each job, so refunds and the audit never depend on today's prices.
