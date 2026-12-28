@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
     return [{ source: "/", destination: "/studio", permanent: false }];
   },
   partialPrefetching: true,
+  // Teammates' photos on their prompts come from Clerk (plan 09).
+  images: { remotePatterns: [{ protocol: "https", hostname: "img.clerk.com" }] },
   turbopack: {
     rules: {
       "*.css": {

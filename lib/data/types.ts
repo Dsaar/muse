@@ -41,10 +41,20 @@ export type Generation = {
 /** Every paid action is a message: a prompt or a pill press. */
 export type MessageKind = "generate" | "edit" | "background" | "remove" | "fill169";
 
+/**
+ * Who sent a prompt in a team chat (plan 09): Clerk's name and photo, read when the chat
+ * loads and never stored. "You" for the viewer's own.
+ */
+export type Sender = { name: string; image: string | null; isYou: boolean };
+
 /** One prompt or pill press and the generations it paid for. */
 export type Message = {
   id: string;
   kind: MessageKind;
+  /** The Clerk user id of whoever sent it. */
+  senderId: string;
+  /** Set in team chats only (lib/clerk/people.ts). Personal chats are all the viewer's. */
+  sender: Sender | null;
   /** Generate, Edit and Remove have one, Background may, and Make 16:9 never does. */
   prompt: string | null;
   /** The image it acted on: the product photo for Generate, a result for every other kind. */

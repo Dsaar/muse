@@ -173,6 +173,8 @@ export async function getChat(workspaceId: string, chatId: string): Promise<Chat
     .map((message) => ({
       id: message.id,
       kind: message.kind,
+      senderId: message.userId,
+      sender: null,
       prompt: message.prompt,
       sourceAssetId: message.sourceAssetId,
       source: sourceOf(message.kind, message.sourceAssetId),

@@ -60,7 +60,7 @@ function Turn({ message, selectedId, onSelect, onRetry, retrying }: TurnProps) {
 
   return (
     <li className="flex flex-col gap-6 md:gap-8">
-      <MessageBubble from="user" time={message.createdAt}>
+      <MessageBubble from="user" sender={message.sender} time={message.createdAt}>
         {message.source ? <SourceChip source={message.source} /> : null}
         {message.kind !== "generate" ? (
           <Tag size="sm" className="mb-1 mr-2">

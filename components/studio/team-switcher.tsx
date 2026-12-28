@@ -33,6 +33,10 @@ const header: Elements = {
   organizationPreview: "gap-2.5",
   organizationPreviewAvatarBox: "size-8 rounded-full lg:size-9",
   organizationPreviewTextContainer: "max-lg:hidden max-w-28 truncate text-sm font-medium text-ink",
+  // In Personal the trigger shows the user's own preview instead of a team's.
+  userPreview: "gap-2.5",
+  userPreviewAvatarBox: "size-8 rounded-full lg:size-9",
+  userPreviewTextContainer: "max-lg:hidden max-w-28 truncate text-sm font-medium text-ink",
   organizationSwitcherTriggerIcon: "hidden",
 };
 
@@ -44,6 +48,9 @@ const sidebar: Elements = {
   organizationPreview: "min-w-0 gap-3",
   organizationPreviewAvatarBox: "size-10 rounded-full",
   organizationPreviewTextContainer: "min-w-0 truncate text-sm font-medium text-ink",
+  userPreview: "min-w-0 gap-3",
+  userPreviewAvatarBox: "size-10 rounded-full",
+  userPreviewTextContainer: "min-w-0 truncate text-sm font-medium text-ink",
   organizationSwitcherTriggerIcon: "hidden",
 };
 
