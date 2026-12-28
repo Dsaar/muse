@@ -3,11 +3,13 @@ import type { MessageKind } from "@/lib/data/types";
 import { buildBrief } from "./brief";
 import { buildEdit } from "./edit";
 import { backgroundEffect, removeEffect } from "./effects";
+import { fillEffect } from "./fill";
+import type { Size } from "./presentation";
 
 /*
  * Which provider call each pill makes (AGENTS.md: Actions). Generate and Edit are Image
  * Generation tasks from one reference image; Background and Remove are generative effects
- * on the selected version's delivery URL (plan 08). Every kind makes one image per job
+ * on the selected version's delivery URL (plan 08), and so is Make 16:9 (plan 10). Every kind makes one image per job
  * at generations/<generationId>.
  */
 
@@ -21,9 +23,8 @@ export function engineFor(kind: MessageKind): Engine {
       return "generation";
     case "background":
     case "remove":
-      return "effect";
     case "fill169":
-      throw new Error("Make 16:9 isn't built yet.");
+      return "effect";
   }
 }
 
@@ -42,6 +43,8 @@ export function planJob(input: {
   slot: number;
   facts: ProductFacts | null;
   generationId: string;
+  /** The image the job acts on. Make 16:9 sizes its frame from it. */
+  source: Size;
 }): { engine: Engine; text: string; template: string } {
   const engine = engineFor(input.kind);
   switch (input.kind) {
@@ -61,7 +64,9 @@ export function planJob(input: {
       const effect = removeEffect({ prompt: input.userPrompt });
       return { engine, text: effect.transformation, template: effect.template };
     }
-    case "fill169":
-      throw new Error("Make 16:9 isn't built yet.");
+    case "fill169": {
+      const effect = fillEffect({ generationId: input.generationId, source: input.source });
+      return { engine, text: effect.transformation, template: effect.template };
+    }
   }
 }

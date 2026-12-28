@@ -101,7 +101,7 @@ In a chat, a user picks a done ad and, from the preview, types a headline. It's 
 
 ## Steps
 
-- [ ] 1. Presentation builders in `lib/actions/presentation.ts`: `formatCrop`, `headlineLayer` (sizes, wrap, double encoding), `cleanHeadline` (the zod rule), `downloadName`, and `fillEffect` (`fill-1`) in `lib/actions/fill.ts`. `check:brief` pins each output for sample inputs (short, long, and `, / % ' é` text; an emoji and Cyrillic refused; a unicode title and an empty title). (check: `npm run check:brief` ✅, 0 spent)
+- [x] 1. Presentation builders in `lib/actions/presentation.ts`: `formatCrop`, `headlineLayer` (sizes, wrap, double encoding), `cleanHeadline` (the zod rule), `downloadName`, and `fillEffect` (`fill-1`) in `lib/actions/fill.ts`. `check:brief` pins each output for sample inputs (short, long, and `, / % ' é` text; an emoji and Cyrillic refused; a unicode title and an empty title). (check: `npm run check:brief` ✅, 0 spent)
 - [ ] 2. Prove the mechanics on the real account, with no AI, in `check:effects`, on the fixture:
   - a signed headline overlay in `Chakra Petch@google` with `, / %` and an accent answers 200, and the shadow is visible (the image is saved for a look)
   - a wrong signature on it is 401

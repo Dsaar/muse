@@ -3,7 +3,8 @@
  *
  * Proves the creative brief and the product read's parser as plain text, with no network
  * and nothing spent (plan 07), and the pills' requests: the edit template and the
- * Background and Remove transformations (plan 08). The snapshots pin the wording of the
+ * Background and Remove transformations (plan 08), and the headline overlay, the format
+ * crops, the download names and the 16:9 fill (plan 10). The snapshots pin the wording of the
  * current templates: change any word and this fails until the template is bumped and
  * its snapshot updated.
  * --print shows the full brief for an empty prompt and for Instagram "Built for rain".
@@ -12,11 +13,15 @@ import { createHash } from "node:crypto";
 import { BRIEF_TEMPLATE, buildBrief, LAYOUT_SECTION, NEVER_SECTION, parseDirection, territories } from "../lib/actions/brief";
 import { buildEdit, EDIT_TEMPLATE } from "../lib/actions/edit";
 import { BACKGROUND_TEMPLATE, backgroundEffect, cleanEffectText, REMOVE_TEMPLATE, removeEffect } from "../lib/actions/effects";
+import { FILL_TEMPLATE, fillEffect } from "../lib/actions/fill";
 import { engineFor, planJob } from "../lib/actions/plan";
+import { cleanHeadline, downloadDelivery, downloadName, encodeLayerText, formatFrame, HEADLINE_STYLE, presentation, slug } from "../lib/actions/presentation";
 import { parseFacts, type ProductFacts } from "../lib/cloudinary/vision";
 
 /** The sha256 of the four sample briefs below, for the template it names. */
 const SNAPSHOT = { template: "brief-2", sha256: "03bc420d21141aeaef146d0c18e6d11eb65a2d11a97184b0bec5c6f9142e5246" };
+/** The sha256 of the sample presentations, download names and fill in section 11 (plan 10), for the versions it names. */
+const PRESENTATION_SNAPSHOT = { versions: "headline-1|fill-1", sha256: "265f6b56b9fb8fc05855b9e391450f6c4a18e7dc6c8632e9b23cf363f671e2f6" };
 /** The sha256 of the sample edit prompts and effect transformations in section 9, for the templates it names. */
 const PILLS_SNAPSHOT = { templates: "edit-1|background-1|remove-1", sha256: "246152f1a050cabbcbeac4a9f5edcb9d1a890b9fe37aac366e4f06c4c72a2c18" };
 
@@ -164,7 +169,8 @@ report(
   engineFor("generate") === "generation" && engineFor("edit") === "generation" && engineFor("background") === "effect" && engineFor("remove") === "effect",
   "   Generate and Edit are generation tasks, Background and Remove are effects",
 );
-const planned = planJob({ kind: "remove", userPrompt: "the shadow", slot: 1, facts: null, generationId: ID_A });
+const AD = { width: 816, height: 1024 };
+const planned = planJob({ kind: "remove", userPrompt: "the shadow", slot: 1, facts: null, generationId: ID_A, source: AD });
 report(planned.engine === "effect" && planned.text === removal.transformation && planned.template === REMOVE_TEMPLATE, "   planJob saves the exact transformation and its template");
 
 const pillsSha = createHash("sha256")
@@ -175,6 +181,91 @@ report(
   PILLS_SNAPSHOT.templates === pillTemplates && PILLS_SNAPSHOT.sha256 === pillsSha,
   `10. The pills match the ${pillTemplates} snapshot`,
   PILLS_SNAPSHOT.sha256 === pillsSha ? pillsSha : `got ${pillsSha}: if the wording changed on purpose, bump the template and update PILLS_SNAPSHOT`,
+);
+
+// 11. Headline, resize and download (plan 10).
+const frames = (["4:5", "1:1", "16:9"] as const).map((format) => formatFrame(format, AD));
+report(
+  frames[0].crop === "c_fill,g_auto,w_816,h_1020" && frames[1].crop === "c_crop,g_center,w_816,h_816" && frames[2].crop === "",
+  "11. 4:5 is a smart crop to exactly 4:5, 1:1 the centered square, 16:9 the fill as it is",
+  frames.map((f) => `${f.crop || "(none)"} → ${f.width}×${f.height}`).join(" | "),
+);
+const wide = formatFrame("4:5", { width: 1100, height: 1000 });
+report(wide.crop === "c_fill,g_auto,w_800,h_1000", "   A wider image crops its width to 4:5", wide.crop);
+
+const headlines: Array<[string | null, string | null | "refused"]> = [
+  ["Built for rain", "Built for rain"],
+  ["  Built\n for   rain  ", "Built for rain"],
+  ["", null],
+  [null, null],
+  ["Café, 50% off / today", "Café, 50% off / today"],
+  ["“Small batch” — since 1998…", "“Small batch” — since 1998…"],
+  ["Rain 🌧", "refused"],
+  ["Дождь", "refused"],
+  ["x".repeat(81), "refused"],
+  ["x".repeat(80), "x".repeat(80)],
+];
+for (const [input, expected] of headlines) {
+  const got = cleanHeadline(input);
+  const value = got.ok ? got.headline : "refused";
+  report(value === expected, `   Headline ${JSON.stringify(input && input.length > 30 ? `${input.slice(0, 12)}…(${input.length})` : input)}`, got.ok ? JSON.stringify(got.headline) : got.error);
+}
+report(
+  encodeLayerText("Café, 50% off / it's (new)!") === "Caf%25C3%25A9%252C%252050%2525%2520off%2520%252F%2520it%2527s%2520%2528new%2529%2521",
+  "   Layer text is double-encoded, with , / % ' ( ) ! encoded too",
+  encodeLayerText("Café, 50% off / it's (new)!"),
+);
+
+const short = presentation("4:5", AD, "Built for rain", AD.width);
+const long = presentation("1:1", AD, "Small batch serum for skin that has had a long, long week", AD.width);
+const bare = presentation("16:9", { width: 1820, height: 1024 }, null, AD.width);
+const filled = presentation("16:9", { width: 1820, height: 1024 }, "Built for rain", AD.width);
+report(
+  short.transformation ===
+    "c_fill,g_auto,w_816,h_1020/co_white,c_fit,w_685,l_text:Chakra%20Petch@google_61_700_center:Built%2520for%2520rain/e_shadow:50,co_black,x_0,y_4/fl_layer_apply,g_south,y_45",
+  "   A short headline: crop, then white Chakra Petch 61 px wrapped at 685, shadow, 45 px from the bottom",
+  short.transformation,
+);
+report(long.transformation.includes("@google_39_700_center:") && long.transformation.startsWith("c_crop,g_center,w_816,h_816/"), "   A long headline is smaller (39 px)", long.transformation.slice(0, 90));
+report(bare.transformation === "" && filled.transformation === short.transformation.slice("c_fill,g_auto,w_816,h_1020/".length), "   16:9 has no crop, and the same headline in the same pixels as 4:5", filled.transformation.slice(0, 60));
+
+const fileNames = [
+  downloadName({ title: "Built for rain!", variation: 1, version: 2, format: "4:5" }),
+  downloadName({ title: "Crème brûlée — été 2027", variation: 2, version: 1, format: "16:9" }),
+  downloadName({ title: "🌧🌧", variation: 1, version: 1, format: "1:1" }),
+];
+report(
+  fileNames[0] === "admuse-built-for-rain-variation-1-v2-4x5" && fileNames[1] === "admuse-creme-brulee-ete-2027-variation-2-v1-16x9" && fileNames[2] === "admuse-ad-variation-1-v1-1x1",
+  "   Download names are readable, with accents folded and a fallback",
+  fileNames.join(" | "),
+);
+report(slug("a".repeat(39) + " bcd").length <= 40 && !slug("a".repeat(39) + " bcd").endsWith("-"), "   A slug is at most 40 and never ends in a hyphen", slug("a".repeat(39) + " bcd"));
+report(fileNames.every((name) => /^[A-Za-z0-9_ !-]+$/.test(name)), "   Every name uses only characters fl_attachment allows");
+report(downloadDelivery(fileNames[0]) === "f_jpg/q_90/fl_attachment:admuse-built-for-rain-variation-1-v2-4x5", "   A download is a JPG at q_90, as a named attachment");
+
+const fillA = fillEffect({ generationId: ID_A, source: AD });
+const fillB = fillEffect({ generationId: ID_B, source: AD });
+const fillPlan = planJob({ kind: "fill169", userPrompt: null, slot: 1, facts: null, generationId: ID_A, source: AD });
+report(
+  /^b_gen_fill:seed_\d+,c_pad,w_1820,h_1024$/.test(fillA.transformation) &&
+    fillEffect({ generationId: ID_A, source: AD }).transformation === fillA.transformation &&
+    fillB.transformation !== fillA.transformation &&
+    fillA.template === FILL_TEMPLATE &&
+    engineFor("fill169") === "effect" &&
+    fillPlan.engine === "effect" &&
+    fillPlan.text === fillA.transformation,
+  "   Make 16:9 is an effect: b_gen_fill to 1820×1024, a seed per job (same job same URL, a retry a new one)",
+  `${fillA.transformation} | ${fillB.transformation}`,
+);
+
+const presentationSha = createHash("sha256")
+  .update([short.transformation, long.transformation, filled.transformation, ...fileNames, fillA.transformation].join("\n---\n"))
+  .digest("hex");
+const presentationVersions = [HEADLINE_STYLE, FILL_TEMPLATE].join("|");
+report(
+  PRESENTATION_SNAPSHOT.versions === presentationVersions && PRESENTATION_SNAPSHOT.sha256 === presentationSha,
+  `12. Headline, crops, names and fill match the ${presentationVersions} snapshot`,
+  PRESENTATION_SNAPSHOT.sha256 === presentationSha ? presentationSha : `got ${presentationSha}: if the output changed on purpose, bump the version and update PRESENTATION_SNAPSHOT`,
 );
 
 if (process.argv.includes("--print")) {

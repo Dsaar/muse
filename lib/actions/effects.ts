@@ -28,15 +28,15 @@ export function cleanEffectText(text: string | null): string | null {
   return encodeURIComponent(kept).replace(/'/g, "%27");
 }
 
-/** Seeds stay small and positive. A Retry is a new job, so it gets a new seed and a new background. */
-function backgroundSeed(generationId: string): number {
+/** Seeds stay small and positive. A Retry is a new job, so it gets a new seed and a new background (or new 16:9 sides). */
+export function effectSeed(generationId: string): number {
   return (seedFor(generationId) % 999_999) + 1;
 }
 
 /** e_gen_background_replace: the product (the foreground) stays, the rest is painted anew. Words are optional. */
 export function backgroundEffect(input: { prompt: string | null; generationId: string }): { transformation: string; template: string } {
   const words = cleanEffectText(input.prompt);
-  const seed = `seed_${backgroundSeed(input.generationId)}`;
+  const seed = `seed_${effectSeed(input.generationId)}`;
   const transformation = words ? `e_gen_background_replace:prompt_${words};${seed}` : `e_gen_background_replace:${seed}`;
   return { transformation, template: BACKGROUND_TEMPLATE };
 }

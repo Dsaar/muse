@@ -243,7 +243,7 @@ export async function runJob(workspaceId: string, generationId: string): Promise
     // The brief (plan 07) uses the read's facts if it's ready within a few seconds. Only Generate reads.
     // The read belongs to whoever uploaded the photo, who may be a teammate (plan 09).
     const facts = needsProductRead(message.kind) ? await awaitRead(source.userId, source.publicId) : null;
-    const planned = planJob({ kind: message.kind, userPrompt: message.prompt, slot: job.slot, facts, generationId });
+    const planned = planJob({ kind: message.kind, userPrompt: message.prompt, slot: job.slot, facts, generationId, source });
     // Saved before the start, so the stored text is exactly what Cloudinary receives.
     const saved = await db.orm.public.Generation.where({ id: generationId, workspaceId, status: "running" }).updateAndCount({
       providerPrompt: planned.text,
