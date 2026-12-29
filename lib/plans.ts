@@ -22,6 +22,8 @@ export type Plan = {
   features: readonly PlanFeature[];
   /** The one sentence under the price on the pricing page. */
   blurb: string;
+  /** The pricing card's button. */
+  cta: string;
 };
 
 const paidFeatures = ["four_variations", "hd_download", "full_history"] as const satisfies readonly PlanFeature[];
@@ -37,6 +39,7 @@ export const plans = {
     seats: 1,
     features: [],
     blurb: "Try AdMuse and create stunning ads.",
+    cta: "Get started",
   },
   pro: {
     key: "pro",
@@ -48,6 +51,7 @@ export const plans = {
     seats: 1,
     features: paidFeatures,
     blurb: "Unlock the full power of AdMuse for creators and businesses.",
+    cta: "Upgrade to Pro",
   },
   team: {
     key: "team",
@@ -59,6 +63,7 @@ export const plans = {
     seats: 5,
     features: paidFeatures,
     blurb: "One shared pool for up to 5 people who make ads together.",
+    cta: "Start a team",
   },
 } as const satisfies { [K in Plan["key"]]: Plan & { key: K } };
 
@@ -66,6 +71,9 @@ export type PlanName = keyof typeof plans;
 
 /** The order plans are shown in. */
 export const planOrder: readonly PlanName[] = ["free", "pro", "team"];
+
+/** The plan the pricing page recommends: the yellow button and the teal glow. */
+export const featuredPlan: PlanName = "pro";
 
 /** Every prompt makes this many variations, until billing turns on Pro's 4 (plan 06). */
 export const GENERATE_VARIATIONS = 2;
