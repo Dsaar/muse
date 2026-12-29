@@ -22,7 +22,14 @@ import { db } from "../prisma/db";
 const USER_A = "user_check_a";
 const USER_B = "user_check_b";
 /** A Personal workspace: the user acts in their own id (plan 09). */
-const personal = (userId: string) => ({ userId, workspaceId: userId });
+/** Checks run with room to spare: credits are proven by npm run check:credits (plan 12). */
+const roomy = { limit: 1000, historyCutoff: null };
+/** The chat a createChatWithUpload call made (or found), or a thrown error. */
+function created<T extends { kind: string }>(result: T): Extract<T, { kind: "created" }> {
+  if (result.kind !== "created") throw new Error(`expected a chat, got ${result.kind}`);
+  return result as Extract<T, { kind: "created" }>;
+}
+const personal = (userId: string) => ({ userId, workspaceId: userId, allowance: roomy });
 const PUBLIC_FOLDER = "checks";
 
 // Tiny images: a 1×1 PNG, a different 1×1 PNG, and a 1×1 GIF (a format we refuse).
@@ -197,8 +204,8 @@ async function main() {
     // queues are never run here, so nothing is generated.
     const input = { upload, title: "Check race", originalFilename: "check.png", prompt: "Check race", idempotencyKey: randomUUID() };
     const [made, again] = await Promise.all([createChatWithUpload(personal(USER_A), input), createChatWithUpload(personal(USER_A), input)]);
-    const one = made!;
-    const two = again!;
+    const one = created(made);
+    const two = created(again);
     const chats = await db.orm.public.Chat.where({ userId: USER_A }).all();
     const assets = await db.orm.public.Asset.where({ publicId: upload.publicId }).all();
     const messages = await db.orm.public.Message.where({ userId: USER_A }).all();

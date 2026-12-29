@@ -1,7 +1,7 @@
 /**
  * The plan catalog: every fact about each plan, in one place (plan 11).
  * The credit counter, the pricing page and, later, billing all read it.
- * Only lib/entitlements.ts (added with billing) maps Clerk's plan keys onto these.
+ * Only lib/entitlements.ts maps Clerk's plan keys onto these (plan 12).
  */
 
 /** Clerk Billing feature slugs. Each paid plan gets all three. */
@@ -75,8 +75,14 @@ export const planOrder: readonly PlanName[] = ["free", "pro", "team"];
 /** The plan the pricing page recommends: the yellow button and the teal glow. */
 export const featuredPlan: PlanName = "pro";
 
-/** Every prompt makes this many variations, until billing turns on Pro's 4 (plan 06). */
-export const GENERATE_VARIATIONS = 2;
+/** Variations a prompt makes unless the person picks more (plan 12). Every plan allows it. */
+export const DEFAULT_VARIATIONS = 2;
+
+/** Without full_history, chats active in the last this many days are shown (plan 12). */
+export const HISTORY_DAYS = 30;
+
+/** The counts the variation picker offers. A plan's maxVariations caps them. */
+export const variationChoices = [2, 3, 4] as const;
 
 /** Generations each action uses. Generate is per variation. */
 export const actionCost = {

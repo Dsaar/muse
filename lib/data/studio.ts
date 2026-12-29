@@ -14,8 +14,8 @@
  */
 import { io } from "next/cache";
 import { db } from "@/prisma/db";
-import { periodStart } from "@/lib/entitlements";
-import { plans } from "@/lib/plans";
+import { nextPeriodStart, periodStart, type Entitlements } from "@/lib/entitlements";
+import { generationsLeft } from "@/lib/jobs/credits";
 import { downloadName } from "@/lib/actions/presentation";
 import { lineageIn, versionLabel } from "@/lib/studio/versions";
 import { assetImages, downloadUrl, formatViews } from "./images";
@@ -68,11 +68,15 @@ function productImages(upload: StoredAsset) {
   return assetImages(upload, "Product photo");
 }
 
-/** The workspace's chats, most recently active first. Deleted chats are gone at once. */
-export async function listChats(workspaceId: string): Promise<ChatSummary[]> {
+/**
+ * The workspace's chats, most recently active first. Deleted chats are gone at once.
+ * Without full history (plan 12), only chats active since the cutoff: older ones stay saved.
+ */
+export async function listChats(workspaceId: string, historyCutoff: Date | null): Promise<ChatSummary[]> {
   await io();
-  const chats = await db.orm.public.Chat.where({ workspaceId })
-    .where((c) => c.deletedAt.isNull())
+  const live = db.orm.public.Chat.where({ workspaceId }).where((c) => c.deletedAt.isNull());
+  const shown = historyCutoff ? live.where((c) => c.lastActivityAt.gte(historyCutoff)) : live;
+  const chats = await shown
     .orderBy((c) => c.lastActivityAt.desc())
     .include("assets", (a) => a.where({ kind: "upload" }))
     .all();
@@ -84,8 +88,12 @@ export async function listChats(workspaceId: string): Promise<ChatSummary[]> {
   });
 }
 
-/** One chat with its messages, or null when it doesn't exist, is deleted, or is in another workspace. */
-export async function getChat(workspaceId: string, chatId: string): Promise<Chat | null> {
+/**
+ * One chat with its messages, or null when it doesn't exist, is deleted, or is in another
+ * workspace. "too_old" when it's this workspace's but older than the plan's history
+ * (plan 12): only after the workspace matched, so a stranger still gets null.
+ */
+export async function getChat(workspaceId: string, chatId: string, historyCutoff: Date | null = null): Promise<Chat | "too_old" | null> {
   await io();
   const chat = await db.orm.public.Chat.where({ id: chatId, workspaceId })
     .where((c) => c.deletedAt.isNull())
@@ -97,6 +105,7 @@ export async function getChat(workspaceId: string, chatId: string): Promise<Chat
     )
     .first();
   if (!chat) return null;
+  if (historyCutoff && chat.lastActivityAt < historyCutoff) return "too_old";
 
   const upload = chat.assets.find((asset) => asset.kind === "upload");
   if (!upload) throw new Error(`Chat ${chat.id} has no product photo.`);
@@ -189,13 +198,17 @@ export async function getChat(workspaceId: string, chatId: string): Promise<Chat
   };
 }
 
-/** The statuses of one message's generations, for polling. */
-export async function getMessageStatus(workspaceId: string, messageId: string): Promise<MessageStatus | null> {
+/** The statuses of one message's generations, for polling. Null for a message in a chat older than the plan's history. */
+export async function getMessageStatus(workspaceId: string, messageId: string, historyCutoff: Date | null = null): Promise<MessageStatus | null> {
   await io();
   const message = await db.orm.public.Message.where({ id: messageId, workspaceId })
     .include("generations", (g) => g.select("id", "slot", "status", "createdAt"))
     .first();
   if (!message) return null;
+  if (historyCutoff) {
+    const chat = await db.orm.public.Chat.where({ id: message.chatId, workspaceId }).first();
+    if (!chat || chat.lastActivityAt < historyCutoff) return null;
+  }
   return { id: message.id, generations: newestPerSlot(message.generations).map(({ id, status }) => ({ id, status })) };
 }
 
@@ -206,7 +219,12 @@ export async function getMessageStatus(workspaceId: string, messageId: string): 
  * The URL is signed at click time: the crop, the headline, a JPG at quality 90, and a
  * readable name from the chat title and the version. Dev samples: the original file.
  */
-export async function getDownloadUrl(workspaceId: string, assetId: string, format: Format): Promise<string | null> {
+export async function getDownloadUrl(
+  workspaceId: string,
+  assetId: string,
+  format: Format,
+  entitlements: Pick<Entitlements, "features" | "historyCutoff"> = { features: [], historyCutoff: null },
+): Promise<string | null> {
   await io();
   const asset = await db.orm.public.Asset.where({ id: assetId, workspaceId, kind: "generated" }).first();
   if (!asset) return null;
@@ -216,6 +234,7 @@ export async function getDownloadUrl(workspaceId: string, assetId: string, forma
     .include("messages", (m) => m.include("generations", (g) => g.select("id", "slot", "status")))
     .first();
   if (!chat) return null;
+  if (entitlements.historyCutoff && chat.lastActivityAt < entitlements.historyCutoff) return null;
 
   const madeBy = new Map<string, { kind: MessageKind; slot: number }>();
   for (const message of chat.messages) for (const generation of message.generations) madeBy.set(generation.id, { kind: message.kind, slot: generation.slot });
@@ -227,18 +246,27 @@ export async function getDownloadUrl(workspaceId: string, assetId: string, forma
 
   const { version, variation } = lineageIn(chat.assets, (generationId) => madeBy.get(generationId)?.slot)(asset);
   const name = downloadName({ title: chat.title, variation, version, format });
-  return downloadUrl(asset, fill, asset.headline, format, name);
+  return downloadUrl(asset, fill, asset.headline, format, name, entitlements.features.includes("hd_download"));
 }
 
-/** The workspace's generations used this period: charges minus refunds, kept in Usage by the same transactions. A team's pool is its own. */
-export async function getUsage(workspaceId: string): Promise<Usage> {
+/**
+ * The open workspace's plan and generations this period: charges minus refunds, kept in
+ * Usage by the same transactions that queue and fail jobs (plan 12). The limit comes from
+ * the plan (lib/entitlements.ts), never from the database. A team's pool is its own.
+ */
+export async function getUsage(workspaceId: string, entitlements: Pick<Entitlements, "plan" | "monthlyGenerations" | "maxVariations" | "canBuy">): Promise<Usage> {
   await io();
-  const row = await db.orm.public.Usage.where({ workspaceId, periodStart: periodStart(new Date()) }).first();
-  const plan = "pro"; // Until billing: lib/entitlements.ts will read Clerk's has().
+  const now = new Date();
+  const row = await db.orm.public.Usage.where({ workspaceId, periodStart: periodStart(now) }).first();
+  const used = row?.used ?? 0;
+  const granted = row?.granted ?? 0;
   return {
-    plan,
-    used: row?.used ?? 0,
-    limit: plans[plan].monthlyGenerations + (row?.granted ?? 0),
-    maxVariations: plans[plan].maxVariations,
+    plan: entitlements.plan,
+    used,
+    limit: entitlements.monthlyGenerations + granted,
+    left: generationsLeft(entitlements.monthlyGenerations, row ? { used, granted } : null),
+    maxVariations: entitlements.maxVariations,
+    resetsOn: nextPeriodStart(now),
+    canBuy: entitlements.canBuy,
   };
 }

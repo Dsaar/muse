@@ -24,14 +24,45 @@ export function TopNavLink({ href, icon: Icon, active = false, children }: TopNa
   );
 }
 
-export function CreditsPill({ credits, className }: { credits: number; className?: string }) {
-  return (
-    <span className={cn("inline-flex h-9 shrink-0 items-center gap-2.5 rounded-full bg-mint-wash px-3 font-mono text-nav uppercase tracking-normal md:px-4", className)}>
+export type PlanPillProps = {
+  /** The plan's name, like "Free" or "Team". */
+  planName: string;
+  /** Generations left this period. Null for a team without a plan. */
+  left: number | null;
+  /** Makes the pill a link, like to /pricing on phones where Upgrade has no room. */
+  href?: string;
+  className?: string;
+};
+
+/**
+ * The open workspace's plan and generations left (plan 12): FREE · 7 LEFT. The number
+ * always shows, the plan from 768 px and the word LEFT from 1280 px, where the team
+ * switcher has moved to the sidebar (plan 09). Screen readers hear the whole sentence.
+ */
+export function PlanPill({ planName, left, href, className }: PlanPillProps) {
+  const spoken = left === null ? `${planName}, no plan yet` : `${planName} plan, ${left} ${left === 1 ? "generation" : "generations"} left this month`;
+  const classes = cn(
+    "inline-flex h-9 shrink-0 items-center gap-2.5 rounded-full bg-mint-wash px-3 font-mono text-nav uppercase tracking-normal md:px-4",
+    href && "focus-ring transition hover:bg-mint",
+    className,
+  );
+  const content = (
+    <>
       <Zap aria-hidden className="size-5 text-teal" fill="currentColor" strokeWidth={1.5} />
-      {credits}
-      {/* The word shows from 1280 px, where the team switcher has moved to the sidebar (plan 09). */}
-      <span className="max-xl:sr-only">credits</span>
-    </span>
+      <span aria-hidden className="flex items-center gap-2">
+        <span className="max-md:hidden">{planName} ·</span>
+        {left === null ? <span>No plan</span> : <span>{left}</span>}
+        {left === null ? null : <span className="max-xl:hidden">left</span>}
+      </span>
+      <span className="sr-only">{spoken}</span>
+    </>
+  );
+  return href ? (
+    <Link href={href} className={classes}>
+      {content}
+    </Link>
+  ) : (
+    <span className={classes}>{content}</span>
   );
 }
 
@@ -66,8 +97,10 @@ export function AvatarButton({ src, name }: AvatarButtonProps) {
 
 export type AppHeaderProps = {
   active?: "studio" | "pricing";
-  /** Left out when signed out, with account, so only the bell shows. */
-  credits?: number;
+  /** The plan pill. Left out when signed out, with account, so only the bell shows. */
+  plan?: PlanPillProps;
+  /** An Upgrade button beside the pill, when something can be bought here (plan 12). */
+  upgrade?: React.ReactNode;
   /** The account menu or an AvatarButton. Left out when signed out. */
   account?: React.ReactNode;
   unreadNotifications?: boolean;
@@ -75,7 +108,7 @@ export type AppHeaderProps = {
 };
 
 /** The app's top bar. Every value comes in as a prop, so it holds no data of its own. */
-export function AppHeader({ active, credits, account, unreadNotifications, className }: AppHeaderProps) {
+export function AppHeader({ active, plan, upgrade, account, unreadNotifications, className }: AppHeaderProps) {
   return (
     <header
       className={cn(
@@ -99,7 +132,8 @@ export function AppHeader({ active, credits, account, unreadNotifications, class
       </nav>
 
       <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end lg:gap-4 xl:gap-8">
-        {credits === undefined ? null : <CreditsPill credits={credits} />}
+        {plan ? <PlanPill {...plan} /> : null}
+        {upgrade ? <div className="max-lg:hidden">{upgrade}</div> : null}
         <NotificationButton unread={unreadNotifications} />
         {account}
       </div>

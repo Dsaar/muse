@@ -75,7 +75,7 @@ export default function DesignSystemPage() {
   return (
     <main className="mx-auto flex w-full max-w-362 flex-col gap-4 px-4 py-4 md:gap-5 md:px-7">
       {/* sample values: the real header gets these from Clerk and entitlements */}
-      <AppHeader active="pricing" credits={240} account={<AvatarButton src={avatar} name="Sample user" />} />
+      <AppHeader active="pricing" plan={{ planName: "Pro", left: 186 }} account={<AvatarButton src={avatar} name="Sample user" />} />
 
       <div className="md:my-1">
         <Hero />

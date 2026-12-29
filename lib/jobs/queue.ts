@@ -11,17 +11,79 @@
  * sent, pressed or retried. A repeat of the same press (same idempotency key, per person)
  * returns what the first one made (invariant 3).
  *
- * Until billing, jobs cost 0 and nothing writes Usage or CreditEntry (plan 06). Billing
- * adds the conditional charge inside these same transactions.
+ * Every new job is paid for in the transaction that queues it (plan 12): one conditional
+ * charge on the workspace's pool, then the rows, then one charge entry per job
+ * (credits.ts). A press that doesn't fit is refused whole and writes nothing. A repeat
+ * returns before the charge, so it costs nothing.
  */
 import { io } from "next/cache";
-import { GENERATE_VARIATIONS } from "@/lib/actions/generate";
+import { DEFAULT_VARIATIONS } from "@/lib/plans";
 import { isUniqueViolation } from "@/lib/data/errors";
 import { ensureActor, type Actor, type Tx } from "@/lib/data/identity";
+import type { MessageKind } from "@/lib/data/types";
 import type { EditKind } from "@/lib/studio/rules";
 import { db } from "@/prisma/db";
+import { charge, jobCost, recordCharges } from "./credits";
 
 export type { Actor, Tx };
+
+/** What the open workspace's plan allows, from lib/entitlements.ts (or a script's own numbers). */
+export type Allowance = {
+  /** Generations a month on the plan, before grants. 0 for a team without a plan. */
+  limit: number;
+  /** Chats last active before this can't be pressed in. Null with full history. */
+  historyCutoff: Date | null;
+};
+
+/** Who is pressing, in which workspace, and what their plan allows. Required, so no caller can forget the limit. */
+export type Payer = Actor & { allowance: Allowance };
+
+/** The press didn't fit: how many generations are left this period. */
+type NoCredits = { kind: "no_credits"; left: number };
+type Inserted = { kind: "inserted"; messageId: string; generationIds: string[] };
+
+/**
+ * Charges for a message and inserts it with its queued jobs and their charge entries,
+ * inside the caller's transaction. The charge comes first, so a press that doesn't fit
+ * writes nothing. Each job's key is <message key>:<slot>.
+ */
+async function insertPaidMessage(
+  tx: Tx,
+  payer: Payer,
+  input: { chatId: string; kind: MessageKind; prompt: string | null; sourceAssetId: string; variationCount: number; idempotencyKey: string },
+): Promise<Inserted | NoCredits> {
+  const { userId, workspaceId } = payer;
+  const cost = jobCost(input.kind);
+  const charged = await charge(tx, workspaceId, cost * input.variationCount, payer.allowance.limit, new Date());
+  if (!charged.ok) return { kind: "no_credits", left: charged.left };
+
+  const message = await tx.orm.public.Message.create({
+    workspaceId,
+    userId,
+    chatId: input.chatId,
+    kind: input.kind,
+    prompt: input.prompt,
+    sourceAssetId: input.sourceAssetId,
+    variationCount: input.variationCount,
+    idempotencyKey: input.idempotencyKey,
+  });
+  const jobs: Array<{ id: string; cost: number }> = [];
+  for (let slot = 1; slot <= input.variationCount; slot++) {
+    const generation = await tx.orm.public.Generation.create({
+      workspaceId,
+      userId,
+      messageId: message.id,
+      slot,
+      status: "queued",
+      cost,
+      idempotencyKey: `${input.idempotencyKey}:${slot}`,
+    });
+    jobs.push({ id: generation.id, cost });
+  }
+  await recordCharges(tx, payer, charged.period, jobs);
+  await touchChatOf(tx, workspaceId, message.id);
+  return { kind: "inserted", messageId: message.id, generationIds: jobs.map((job) => job.id) };
+}
 
 const IN_FLIGHT = ["queued", "running"] as const;
 
@@ -36,41 +98,20 @@ export async function touchChatOf(tx: Tx, workspaceId: string, messageId: string
   );
 }
 
-/**
- * Inserts a Generate message and its queued jobs, inside the caller's transaction.
- * Each job's key is <message key>:<slot>, so they are unique with the message's.
- */
+/** Inserts a Generate message and its queued jobs, one per variation, inside the caller's transaction. */
 export async function insertGenerateMessage(
   tx: Tx,
-  actor: Actor,
-  input: { chatId: string; sourceAssetId: string; prompt: string | null; idempotencyKey: string },
-): Promise<{ messageId: string; generationIds: string[] }> {
-  const { userId, workspaceId } = actor;
-  const message = await tx.orm.public.Message.create({
-    workspaceId,
-    userId,
+  payer: Payer,
+  input: { chatId: string; sourceAssetId: string; prompt: string | null; variations: number; idempotencyKey: string },
+): Promise<Inserted | NoCredits> {
+  return insertPaidMessage(tx, payer, {
     chatId: input.chatId,
     kind: "generate",
     prompt: input.prompt,
     sourceAssetId: input.sourceAssetId,
-    variationCount: GENERATE_VARIATIONS,
+    variationCount: input.variations,
     idempotencyKey: input.idempotencyKey,
   });
-  const generationIds: string[] = [];
-  for (let slot = 1; slot <= GENERATE_VARIATIONS; slot++) {
-    const generation = await tx.orm.public.Generation.create({
-      workspaceId,
-      userId,
-      messageId: message.id,
-      slot,
-      status: "queued",
-      cost: 0,
-      idempotencyKey: `${input.idempotencyKey}:${slot}`,
-    });
-    generationIds.push(generation.id);
-  }
-  await touchChatOf(tx, workspaceId, message.id);
-  return { messageId: message.id, generationIds };
 }
 
 /**
@@ -99,38 +140,16 @@ async function findVersion(tx: Tx, workspaceId: string, chatId: string, assetId:
 /**
  * Inserts an Edit, Background or Remove message and its one queued job, inside the
  * caller's transaction (plan 08). The source must be a version (findVersion). Returns null
- * when it isn't, so the caller answers "not found" and writes nothing.
+ * when it isn't, so the caller answers "not found" and writes nothing (and charges nothing).
  */
 export async function insertEditMessage(
   tx: Tx,
-  actor: Actor,
+  payer: Payer,
   input: { chatId: string; kind: EditKind; sourceAssetId: string; prompt: string | null; idempotencyKey: string },
-): Promise<{ messageId: string; generationIds: string[] } | null> {
-  const { userId, workspaceId } = actor;
-  const source = await findVersion(tx, workspaceId, input.chatId, input.sourceAssetId);
+): Promise<Inserted | NoCredits | null> {
+  const source = await findVersion(tx, payer.workspaceId, input.chatId, input.sourceAssetId);
   if (!source) return null;
-
-  const message = await tx.orm.public.Message.create({
-    workspaceId,
-    userId,
-    chatId: input.chatId,
-    kind: input.kind,
-    prompt: input.prompt,
-    sourceAssetId: source.id,
-    variationCount: 1,
-    idempotencyKey: input.idempotencyKey,
-  });
-  const generation = await tx.orm.public.Generation.create({
-    workspaceId,
-    userId,
-    messageId: message.id,
-    slot: 1,
-    status: "queued",
-    cost: 0,
-    idempotencyKey: `${input.idempotencyKey}:1`,
-  });
-  await touchChatOf(tx, workspaceId, message.id);
-  return { messageId: message.id, generationIds: [generation.id] };
+  return insertPaidMessage(tx, payer, { ...input, sourceAssetId: source.id, variationCount: 1 });
 }
 
 /**
@@ -140,16 +159,12 @@ export async function insertEditMessage(
  */
 export async function insertFillMessage(
   tx: Tx,
-  actor: Actor,
+  payer: Payer,
   input: { chatId: string; sourceAssetId: string; idempotencyKey: string },
-): Promise<{ messageId: string; generationIds: string[] } | null> {
-  const { userId, workspaceId } = actor;
-  const source = await findVersion(tx, workspaceId, input.chatId, input.sourceAssetId);
+): Promise<Inserted | NoCredits | null> {
+  const source = await findVersion(tx, payer.workspaceId, input.chatId, input.sourceAssetId);
   if (!source) return null;
-
-  const message = await tx.orm.public.Message.create({
-    workspaceId,
-    userId,
+  return insertPaidMessage(tx, payer, {
     chatId: input.chatId,
     kind: "fill169",
     prompt: null,
@@ -157,17 +172,6 @@ export async function insertFillMessage(
     variationCount: 1,
     idempotencyKey: input.idempotencyKey,
   });
-  const generation = await tx.orm.public.Generation.create({
-    workspaceId,
-    userId,
-    messageId: message.id,
-    slot: 1,
-    status: "queued",
-    cost: 0,
-    idempotencyKey: `${input.idempotencyKey}:1`,
-  });
-  await touchChatOf(tx, workspaceId, message.id);
-  return { messageId: message.id, generationIds: [generation.id] };
 }
 
 export type QueueResult =
@@ -177,9 +181,13 @@ export type QueueResult =
   /** The chat has a queued or running job: one job at a time per chat. */
   | { kind: "busy" }
   /** The chat (or, for an edit, the version) is missing, deleted or in another workspace. */
-  | { kind: "not_found" };
+  | { kind: "not_found" }
+  /** Not enough generations left this period for the whole press. Nothing was written. */
+  | NoCredits
+  /** The chat is older than the plan's history (plan 12). */
+  | { kind: "too_old" };
 
-type InsertInChat = (tx: Tx, chatId: string) => Promise<{ messageId: string; generationIds: string[] } | null>;
+type InsertInChat = (tx: Tx, chatId: string) => Promise<Inserted | NoCredits | null>;
 /** The message this press would duplicate, whoever sent it and with whatever key (Make 16:9: the image's fill). */
 type FindExisting = (q: Pick<Tx, "orm">, chatId: string) => Promise<string | null>;
 
@@ -192,9 +200,9 @@ type FindExisting = (q: Pick<Tx, "orm">, chatId: string) => Promise<string | nul
  * findExisting runs before the busy check, so pressing Make 16:9 again while its fill runs
  * is a repeat, not an error. Its unique index backs it up, and a 23505 looks it up again.
  */
-async function queueInChat(actor: Actor, chatId: string, idempotencyKey: string, insert: InsertInChat, findExisting?: FindExisting): Promise<QueueResult> {
+async function queueInChat(payer: Payer, chatId: string, idempotencyKey: string, insert: InsertInChat, findExisting?: FindExisting): Promise<QueueResult> {
   await io();
-  const { userId, workspaceId } = actor;
+  const { userId, workspaceId } = payer;
   try {
     return await db.transaction(async (tx): Promise<QueueResult> => {
       const chat = await tx.orm.public.Chat.where({ id: chatId, workspaceId })
@@ -207,6 +215,7 @@ async function queueInChat(actor: Actor, chatId: string, idempotencyKey: string,
       if (earlier) return { kind: "repeat", messageId: earlier.id };
       const existing = findExisting ? await findExisting(tx, chat.id) : null;
       if (existing) return { kind: "repeat", messageId: existing };
+      if (isTooOld(chat.lastActivityAt, payer.allowance)) return { kind: "too_old" };
 
       const messages = await tx.orm.public.Message.where({ chatId: chat.id, workspaceId })
         .include("generations", (g) => g.where((x) => x.status.in([...IN_FLIGHT])).count())
@@ -214,9 +223,12 @@ async function queueInChat(actor: Actor, chatId: string, idempotencyKey: string,
       if (messages.some((m) => m.generations > 0)) return { kind: "busy" };
 
       // A teammate's first write anywhere: their User row, for the message's foreign key.
-      await ensureActor(tx, actor);
+      // The Workspace row, for the Usage row's.
+      await ensureActor(tx, payer);
       const queued = await insert(tx, chat.id);
-      return queued ? { kind: "queued", ...queued } : { kind: "not_found" };
+      if (!queued) return { kind: "not_found" };
+      if (queued.kind === "no_credits") return queued;
+      return { kind: "queued", messageId: queued.messageId, generationIds: queued.generationIds };
     });
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
@@ -228,24 +240,35 @@ async function queueInChat(actor: Actor, chatId: string, idempotencyKey: string,
   }
 }
 
-/** A prompt in a chat of the workspace: 2 variations from the chat's product photo. */
+/** True when a chat was last active before the plan's history reaches (plan 12). */
+export function isTooOld(lastActivityAt: Date, allowance: Allowance): boolean {
+  return allowance.historyCutoff !== null && lastActivityAt < allowance.historyCutoff;
+}
+
+/** A prompt in a chat of the workspace: 2 to 4 variations from the chat's product photo. */
 export async function queuePrompt(
-  actor: Actor,
-  input: { chatId: string; prompt: string | null; idempotencyKey: string },
+  payer: Payer,
+  input: { chatId: string; prompt: string | null; idempotencyKey: string; variations?: number },
 ): Promise<QueueResult> {
-  return queueInChat(actor, input.chatId, input.idempotencyKey, async (tx, chatId) => {
-    const upload = await tx.orm.public.Asset.where({ chatId, workspaceId: actor.workspaceId, kind: "upload" }).first();
+  return queueInChat(payer, input.chatId, input.idempotencyKey, async (tx, chatId) => {
+    const upload = await tx.orm.public.Asset.where({ chatId, workspaceId: payer.workspaceId, kind: "upload" }).first();
     if (!upload) throw new Error(`Chat ${chatId} has no product photo.`);
-    return insertGenerateMessage(tx, actor, { chatId, sourceAssetId: upload.id, prompt: input.prompt, idempotencyKey: input.idempotencyKey });
+    return insertGenerateMessage(tx, payer, {
+      chatId,
+      sourceAssetId: upload.id,
+      prompt: input.prompt,
+      variations: input.variations ?? DEFAULT_VARIATIONS,
+      idempotencyKey: input.idempotencyKey,
+    });
   });
 }
 
 /** Edit, Background or Remove on one version in a chat: one new image from it (plan 08). */
 export async function queueEdit(
-  actor: Actor,
+  payer: Payer,
   input: { chatId: string; kind: EditKind; sourceAssetId: string; prompt: string | null; idempotencyKey: string },
 ): Promise<QueueResult> {
-  return queueInChat(actor, input.chatId, input.idempotencyKey, (tx, chatId) => insertEditMessage(tx, actor, { ...input, chatId }));
+  return queueInChat(payer, input.chatId, input.idempotencyKey, (tx, chatId) => insertEditMessage(tx, payer, { ...input, chatId }));
 }
 
 /**
@@ -253,13 +276,13 @@ export async function queueEdit(
  * a teammate's press or a press while it runs returns the image's fill message and starts
  * nothing. A failed fill is retried inside that message (queueRetry).
  */
-export async function queueFill(actor: Actor, input: { chatId: string; sourceAssetId: string; idempotencyKey: string }): Promise<QueueResult> {
-  const { workspaceId } = actor;
+export async function queueFill(payer: Payer, input: { chatId: string; sourceAssetId: string; idempotencyKey: string }): Promise<QueueResult> {
+  const { workspaceId } = payer;
   const findFill: FindExisting = async (q, chatId) => {
     const fill = await q.orm.public.Message.where({ workspaceId, chatId, sourceAssetId: input.sourceAssetId, kind: "fill169" }).first();
     return fill?.id ?? null;
   };
-  return queueInChat(actor, input.chatId, input.idempotencyKey, (tx, chatId) => insertFillMessage(tx, actor, { ...input, chatId }), findFill);
+  return queueInChat(payer, input.chatId, input.idempotencyKey, (tx, chatId) => insertFillMessage(tx, payer, { ...input, chatId }), findFill);
 }
 
 export type QueueRetryResult =
@@ -268,16 +291,19 @@ export type QueueRetryResult =
   | { kind: "repeat"; generationId: string }
   /** Only a failed job can be retried. */
   | { kind: "not_failed" }
-  | { kind: "not_found" };
+  | { kind: "not_found" }
+  | NoCredits
+  | { kind: "too_old" };
 
 /**
  * Retries one failed job: a new queued job in the same message and slot, pointing back
  * at it. The failed job is locked, so two presses make one retry, whoever in the team
- * presses; retryOfId is unique, which backs that up. The retry records who pressed it.
+ * presses; retryOfId is unique, which backs that up. The retry records who pressed it,
+ * and costs what a new job of its kind costs: the failure already gave the first back.
  */
-export async function queueRetry(actor: Actor, input: { generationId: string; idempotencyKey: string }): Promise<QueueRetryResult> {
+export async function queueRetry(payer: Payer, input: { generationId: string; idempotencyKey: string }): Promise<QueueRetryResult> {
   await io();
-  const { userId, workspaceId } = actor;
+  const { userId, workspaceId } = payer;
   try {
     return await db.transaction(async (tx): Promise<QueueRetryResult> => {
       const failed = await tx.orm.public.Generation.where({ id: input.generationId, workspaceId }).forNoKeyUpdate().first();
@@ -287,7 +313,15 @@ export async function queueRetry(actor: Actor, input: { generationId: string; id
       if (existing) return { kind: "repeat", generationId: existing.id };
       if (failed.status !== "failed") return { kind: "not_failed" };
 
-      await ensureActor(tx, actor);
+      const message = await tx.orm.public.Message.where({ id: failed.messageId, workspaceId }).first();
+      const chat = message ? await tx.orm.public.Chat.where({ id: message.chatId, workspaceId }).where((c) => c.deletedAt.isNull()).first() : null;
+      if (!message || !chat) return { kind: "not_found" };
+      if (isTooOld(chat.lastActivityAt, payer.allowance)) return { kind: "too_old" };
+
+      await ensureActor(tx, payer);
+      const cost = jobCost(message.kind);
+      const charged = await charge(tx, workspaceId, cost, payer.allowance.limit, new Date());
+      if (!charged.ok) return { kind: "no_credits", left: charged.left };
       const retry = await tx.orm.public.Generation.create({
         workspaceId,
         userId,
@@ -295,9 +329,10 @@ export async function queueRetry(actor: Actor, input: { generationId: string; id
         slot: failed.slot,
         retryOfId: failed.id,
         status: "queued",
-        cost: 0,
+        cost,
         idempotencyKey: input.idempotencyKey,
       });
+      await recordCharges(tx, payer, charged.period, [{ id: retry.id, cost }]);
       await touchChatOf(tx, workspaceId, failed.messageId);
       return { kind: "queued", generationId: retry.id };
     });

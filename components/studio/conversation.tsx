@@ -7,8 +7,7 @@ import { Panel } from "@/components/ui/panel";
 import { ImageTile } from "@/components/ui/image-tile";
 import { Tag } from "@/components/ui/tag";
 import { assistantLine } from "@/lib/studio/assistant-line";
-import { GENERATE_VARIATIONS } from "@/lib/plans";
-import type { ImageRef, Message, MessageKind } from "@/lib/data/types";
+import type { ImageRef, Message, MessageKind, PlanView } from "@/lib/data/types";
 import { Composer, type EditMode } from "./composer";
 import { ConversationTopBar } from "./conversation-top-bar";
 import { MessageBubble, NoPromptNote } from "./message-bubble";
@@ -114,7 +113,7 @@ function Opening({ photo, title, savedAt }: { photo: ImageRef; title: string; sa
           <span className="min-w-0">{title}</span>
         </span>
       </MessageBubble>
-      <MessageBubble from="assistant">Photo saved. Describe your ad below, or leave it blank, to make {GENERATE_VARIATIONS} variations.</MessageBubble>
+      <MessageBubble from="assistant">Photo saved. Describe your ad below, or leave it blank, and pick how many variations to make.</MessageBubble>
     </li>
   );
 }
@@ -130,6 +129,11 @@ type ConversationProps = {
   onGenerate: (prompt: string) => Promise<boolean>;
   /** Why a prompt can't be sent now, or null. */
   generateBlocker: string | null;
+  /** How many variations Generate makes, picked on the composer's line (plan 12). */
+  variations: number;
+  onVariationsChange: (count: number) => void;
+  /** The open workspace's plan and generations left (plan 12). */
+  plan: PlanView;
   sending: boolean;
   /** The last action's error, shown above the composer. */
   problem: string | null;
@@ -153,6 +157,9 @@ export function Conversation({
   onResize,
   onGenerate,
   generateBlocker,
+  variations,
+  onVariationsChange,
+  plan,
   sending,
   problem,
   onRetry,
@@ -187,7 +194,9 @@ export function Conversation({
         ) : null}
         <Composer
           mode="chat"
-          variations={GENERATE_VARIATIONS}
+          variations={variations}
+          onVariationsChange={onVariationsChange}
+          plan={plan}
           hasSelection={selectedId !== null}
           onResize={onResize}
           onGenerate={onGenerate}

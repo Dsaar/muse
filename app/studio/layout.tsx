@@ -6,6 +6,7 @@ import { HeaderSkeleton } from "@/components/studio/skeletons";
 import { StudioHeader } from "@/components/studio/studio-header";
 import { requireWorkspace } from "@/lib/auth";
 import { listChats } from "@/lib/data/studio";
+import { getEntitlements } from "@/lib/entitlements";
 
 export const metadata: Metadata = { title: "Studio · AdMuse" };
 
@@ -21,7 +22,12 @@ export default function StudioLayout({ children }: LayoutProps<"/studio">) {
   // A failed read becomes null, so the frame stays and the page's error.tsx can show;
   // an error thrown in a layout would skip it. The session check's redirect isn't caught.
   // The open workspace's chats only: switching team changes the session, and the switcher then reloads /studio.
-  const chats = requireWorkspace().then(({ workspaceId }) => listChats(workspaceId).catch(() => null));
+  // Without full history, only those active in the last 30 days (plan 12).
+  const chats = requireWorkspace().then(async ({ workspaceId }) =>
+    getEntitlements()
+      .then((entitlements) => listChats(workspaceId, entitlements.historyCutoff))
+      .catch(() => null),
+  );
 
   return (
     <ChatsProvider chats={chats}>

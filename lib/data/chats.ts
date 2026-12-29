@@ -4,10 +4,11 @@
  */
 import { io } from "next/cache";
 import type { VerifiedUpload } from "@/lib/cloudinary/uploads";
-import { insertGenerateMessage } from "@/lib/jobs/queue";
+import { insertGenerateMessage, type Payer } from "@/lib/jobs/queue";
+import { DEFAULT_VARIATIONS } from "@/lib/plans";
 import { db } from "@/prisma/db";
 import { isUniqueViolation } from "./errors";
-import { ensureActor, type Actor } from "./identity";
+import { ensureActor } from "./identity";
 
 const TITLE_MAX_LENGTH = 60;
 
@@ -26,28 +27,37 @@ export function chatTitle(prompt: string | null, facts: { product: string } | nu
   return titleFromPrompt(facts.product.charAt(0).toUpperCase() + facts.product.slice(1));
 }
 
+export type CreateChatResult =
+  | { kind: "created"; chatId: string; generationIds: string[] }
+  /** The same photo already opened a chat in another workspace (the user switched between two presses). */
+  | { kind: "elsewhere" }
+  /** Not enough generations left for the first prompt. No chat was made. */
+  | { kind: "no_credits"; left: number };
+
 /**
- * Saves a new chat in the actor's open workspace with its product photo and its first
+ * Saves a new chat in the payer's open workspace with its product photo and its first
  * prompt's queued jobs, in one transaction, and returns the chat id and the jobs to run.
  * The photo must already be checked with Cloudinary (findUpload), outside any
  * transaction (invariant 5). The photo's userId is the uploader (plan 09).
  *
+ * The first prompt is charged before anything is inserted (plan 12): when it doesn't fit,
+ * the transaction rolls back and no chat is made.
+ *
  * Idempotent through the photo: Asset.publicId is unique, so a second call for the same
- * upload (a double click, a retry, a crash after commit) rolls back on 23505 and returns
- * the chat that already holds it, with no new jobs. Null when that chat is in another
- * workspace (the user switched between the two presses). Nothing is charged yet (plan 06).
+ * upload (a double click, a retry, a crash after commit) rolls back on 23505, charge
+ * included, and returns the chat that already holds it, with no new jobs.
  */
 export async function createChatWithUpload(
-  actor: Actor,
-  input: { upload: VerifiedUpload; title: string; originalFilename: string | null; prompt: string | null; idempotencyKey: string },
-): Promise<{ chatId: string; generationIds: string[] } | null> {
+  payer: Payer,
+  input: { upload: VerifiedUpload; title: string; originalFilename: string | null; prompt: string | null; variations?: number; idempotencyKey: string },
+): Promise<CreateChatResult> {
   await io();
-  const { userId, workspaceId } = actor;
+  const { userId, workspaceId } = payer;
   const { upload, title, originalFilename } = input;
   try {
-    return await db.transaction(async (tx) => {
+    return await db.transaction(async (tx): Promise<CreateChatResult> => {
       // The thin User and Workspace rows arrive with the first write (AGENTS.md: Identity).
-      await ensureActor(tx, actor);
+      await ensureActor(tx, payer);
       const chat = await tx.orm.public.Chat.create({ workspaceId, userId, title });
       const photo = await tx.orm.public.Asset.create({
         workspaceId,
@@ -63,19 +73,30 @@ export async function createChatWithUpload(
         bytes: upload.bytes,
         originalFilename,
       });
-      const { generationIds } = await insertGenerateMessage(tx, actor, {
+      const queued = await insertGenerateMessage(tx, payer, {
         chatId: chat.id,
         sourceAssetId: photo.id,
         prompt: input.prompt,
+        variations: input.variations ?? DEFAULT_VARIATIONS,
         idempotencyKey: input.idempotencyKey,
       });
-      return { chatId: chat.id, generationIds };
+      // Throwing rolls the chat and the photo back; the charge didn't happen.
+      if (queued.kind === "no_credits") throw new NoCreditsForChat(queued.left);
+      return { kind: "created", chatId: chat.id, generationIds: queued.generationIds };
     });
   } catch (error) {
+    if (error instanceof NoCreditsForChat) return { kind: "no_credits", left: error.left };
     if (!isUniqueViolation(error)) throw error;
     const existing = await db.orm.public.Asset.where({ publicId: upload.publicId, userId }).first();
     if (!existing) throw error;
-    if (existing.workspaceId !== workspaceId) return null;
-    return { chatId: existing.chatId, generationIds: [] };
+    if (existing.workspaceId !== workspaceId) return { kind: "elsewhere" };
+    return { kind: "created", chatId: existing.chatId, generationIds: [] };
+  }
+}
+
+/** Unwinds the new chat's transaction when its first prompt doesn't fit. */
+class NoCreditsForChat extends Error {
+  constructor(readonly left: number) {
+    super(`Not enough generations left (${left}).`);
   }
 }

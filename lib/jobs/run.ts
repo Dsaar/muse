@@ -31,6 +31,7 @@ import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
 import { isUniqueViolation } from "@/lib/data/errors";
 import { awaitRead } from "@/lib/data/product-reads";
 import { db } from "@/prisma/db";
+import { refundJob } from "./credits";
 import { touchChatOf } from "./queue";
 
 /** How often a running job asks Cloudinary, and how long it waits in all. Generation takes 20 to 40 s. */
@@ -50,7 +51,11 @@ function log(generationId: string, what: string, error?: unknown) {
   console.error(`[job ${generationId}] ${what}`, error ?? "");
 }
 
-/** running → failed, with a short code and message. Billing adds the refund to this transaction. */
+/**
+ * running → failed, with a short code and message, and the job's cost given back in the
+ * same transaction (plan 12). Only the winner of the compare and set refunds, and the
+ * unique (generationId, reason) on the ledger backs that up.
+ */
 export async function failJob(workspaceId: string, generationId: string, code: ErrorCode, message: string): Promise<boolean> {
   return db.transaction(async (tx) => {
     const job = await tx.orm.public.Generation.where({ id: generationId, workspaceId }).first();
@@ -62,6 +67,7 @@ export async function failJob(workspaceId: string, generationId: string, code: E
       errorMessage: message.slice(0, 500) || code,
     });
     if (changed === 0) return false;
+    await refundJob(tx, job);
     await touchChatOf(tx, workspaceId, job.messageId);
     return true;
   });

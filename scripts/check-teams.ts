@@ -30,8 +30,15 @@ const USER_C = "user_check_teams_c";
 const TEAM = "org_check_teams_1";
 
 /** What each person's session gives in each workspace. */
-const personal = (userId: string) => ({ userId, workspaceId: userId });
-const inTeam = (userId: string) => ({ userId, workspaceId: TEAM });
+/** Checks run with room to spare: credits are proven by npm run check:credits (plan 12). */
+const roomy = { limit: 1000, historyCutoff: null };
+/** The chat a createChatWithUpload call made (or found), or a thrown error. */
+function created<T extends { kind: string }>(result: T): Extract<T, { kind: "created" }> {
+  if (result.kind !== "created") throw new Error(`expected a chat, got ${result.kind}`);
+  return result as Extract<T, { kind: "created" }>;
+}
+const personal = (userId: string) => ({ userId, workspaceId: userId, allowance: roomy });
+const inTeam = (userId: string) => ({ userId, workspaceId: TEAM, allowance: roomy });
 
 let failures = 0;
 function report(ok: boolean, name: string, detail: string) {
@@ -94,8 +101,8 @@ async function main() {
     const teamInput = chatInput(USER_A, "Team chat");
     const readId = (await startRead(USER_A, teamInput.upload.publicId))!;
     await finishRead(USER_A, readId, { product: "green glass bottle", category: "beverage", colors: ["green"], materials: ["glass"] });
-    const own = (await createChatWithUpload(personal(USER_A), chatInput(USER_A, "A's own chat")))!;
-    const team = (await createChatWithUpload(inTeam(USER_A), teamInput))!;
+    const own = created(await createChatWithUpload(personal(USER_A), chatInput(USER_A, "A's own chat")));
+    const team = created(await createChatWithUpload(inTeam(USER_A), teamInput));
     await failQueued(USER_A, own.generationIds);
     await failQueued(TEAM, team.generationIds);
     const workspaceRows = await db.orm.public.Workspace.where((w) => w.id.in([TEAM, USER_A])).all();
@@ -110,8 +117,9 @@ async function main() {
     );
 
     // 2. B, a member, sees it in the team, opens it and polls it.
-    const bList = await listChats(TEAM);
-    const bChat = await getChat(TEAM, team.chatId);
+    const bList = await listChats(TEAM, null);
+    const opened = await getChat(TEAM, team.chatId);
+    const bChat = opened === "too_old" ? null : opened;
     const firstMessage = bChat?.messages[0];
     const bPoll = firstMessage ? await getMessageStatus(TEAM, firstMessage.id) : null;
     report(
@@ -209,14 +217,21 @@ async function main() {
     );
     if (winner?.kind === "queued") await failQueued(TEAM, winner.generationIds);
 
-    // 9. Credits are per workspace: the team's pool and A's Personal are separate rows.
-    const period = `${new Date().getUTCFullYear()}-${String(new Date().getUTCMonth() + 1).padStart(2, "0")}-01`;
-    await db.execute(db.raw.sql`INSERT INTO "Usage" ("workspaceId", "periodStart", "used") VALUES (${TEAM}, ${period}::date, 3), (${USER_A}, ${period}::date, 1)`.affectedCount().build());
-    const [teamUsage, aUsage, bUsage] = await Promise.all([getUsage(TEAM), getUsage(USER_A), getUsage(USER_B)]);
+    // 9. Credits are per workspace (plan 12 charges them): each pool's count is its own ledger's, B's Personal has none.
+    const ledger = async (workspaceId: string) =>
+      (await db.orm.public.CreditEntry.where({ workspaceId }).all()).filter((e) => e.reason === "charge" || e.reason === "refund").reduce((sum, e) => sum + e.delta, 0);
+    const plan = { plan: "pro", monthlyGenerations: 200, maxVariations: 4, canBuy: null } as const;
+    const [teamUsage, aUsage, bUsage] = await Promise.all([getUsage(TEAM, plan), getUsage(USER_A, plan), getUsage(USER_B, plan)]);
+    const [teamLedger, aLedger] = await Promise.all([ledger(TEAM), ledger(USER_A)]);
+    // Team jobs were charged to the team: every charge for a job in the team chat is in the team's ledger.
+    const teamJobs = (await db.orm.public.Generation.where({ workspaceId: TEAM }).all()).map((g) => g.id);
+    const teamJobCharges = await db.orm.public.CreditEntry.where((e) => e.generationId.in(teamJobs)).all();
     report(
-      teamUsage.used === 3 && aUsage.used === 1 && bUsage.used === 0,
+      teamUsage.used === teamLedger && aUsage.used === aLedger && bUsage.used === 0 &&
+        teamJobCharges.length > 0 && teamJobCharges.every((e) => e.workspaceId === TEAM),
       "9. Each workspace counts its own generations",
-      `team ${teamUsage.used}, A's Personal ${aUsage.used}, B's Personal ${bUsage.used}`,
+      `team ${teamUsage.used} (ledger ${teamLedger}), A's Personal ${aUsage.used} (ledger ${aLedger}), B's Personal ${bUsage.used}; ` +
+        `${teamJobCharges.length} ledger entries for team jobs, all in the team's pool`,
     );
   } finally {
     console.log(`\nCleaning up: ${await cleanUp()} deleted`);

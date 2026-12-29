@@ -21,7 +21,10 @@
     "check:brief": "tsx scripts/check-brief.ts",
     "check:effects": "tsx scripts/check-effects.ts",
     "check:edits": "tsx scripts/check-edits.ts",
-    "check:teams": "tsx scripts/check-teams.ts"
+    "check:teams": "tsx scripts/check-teams.ts",
+    "check:billing": "tsx scripts/check-billing.ts",
+    "check:credits": "tsx scripts/check-credits.ts",
+    "audit:credits": "tsx scripts/audit-credits.ts"
   },
   "dependencies": {
     "@clerk/nextjs": "7.15.3",

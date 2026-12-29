@@ -89,7 +89,22 @@ export type Chat = ChatSummary & {
   messages: Message[];
 };
 
-export type Usage = { plan: PlanName; used: number; limit: number; maxVariations: number };
+/** The open workspace's plan and pool this period (plan 12). none: a team without a plan. */
+export type Usage = {
+  plan: PlanName | "none";
+  used: number;
+  /** The plan's monthly generations plus this period's grants. */
+  limit: number;
+  left: number;
+  maxVariations: number;
+  /** The 1st of next month, UTC: when the pool starts again. */
+  resetsOn: Date;
+  /** What Upgrade opens here, or null. */
+  canBuy: "pro" | "team" | null;
+};
+
+/** Usage plus what the Upgrade button needs: the Clerk plan id for canBuy, null when it couldn't be read. */
+export type PlanView = Usage & { checkoutPlanId: string | null };
 
 /** The narrow answer the studio polls for while a message is in flight. */
 export type MessageStatus = { id: string; generations: Array<{ id: string; status: GenerationStatus }> };

@@ -24,7 +24,14 @@ import { db } from "../prisma/db";
 const USER_A = "user_check_jobs_a";
 const USER_B = "user_check_jobs_b";
 /** A Personal workspace: the user acts in their own id (plan 09). */
-const personal = (userId: string) => ({ userId, workspaceId: userId });
+/** Checks run with room to spare: credits are proven by npm run check:credits (plan 12). */
+const roomy = { limit: 1000, historyCutoff: null };
+/** The chat a createChatWithUpload call made (or found), or a thrown error. */
+function created<T extends { kind: string }>(result: T): Extract<T, { kind: "created" }> {
+  if (result.kind !== "created") throw new Error(`expected a chat, got ${result.kind}`);
+  return result as Extract<T, { kind: "created" }>;
+}
+const personal = (userId: string) => ({ userId, workspaceId: userId, allowance: roomy });
 
 let failures = 0;
 function report(ok: boolean, name: string, detail: string) {
@@ -66,8 +73,8 @@ async function main() {
     // 1. A new chat pressed twice: one chat, one message, two queued jobs.
     const input = chatInput();
     const [made, madeAgain] = await Promise.all([createChatWithUpload(personal(USER_A), input), createChatWithUpload(personal(USER_A), input)]);
-    const first = made!;
-    const second = madeAgain!;
+    const first = created(made);
+    const second = created(madeAgain);
     const chatId = first.chatId;
     const messages = await db.orm.public.Message.where({ userId: USER_A }).all();
     const jobs = await db.orm.public.Generation.where({ userId: USER_A }).all();

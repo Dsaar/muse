@@ -2,7 +2,8 @@
 
 import { useRef, useState } from "react";
 import { makeFill, retryGeneration, saveHeadline, sendEdit, sendPrompt } from "@/app/studio/actions";
-import { isFinal, type Asset, type Chat, type FillState, type Format } from "@/lib/data/types";
+import { isFinal, type Asset, type Chat, type FillState, type Format, type PlanView } from "@/lib/data/types";
+import { DEFAULT_VARIATIONS } from "@/lib/plans";
 import type { EditKind } from "@/lib/studio/rules";
 import { versionLabel, versionLine } from "@/lib/studio/versions";
 import type { EditMode } from "./composer";
@@ -39,11 +40,11 @@ function useChatActions(chatId: string) {
   const [retrying, setRetrying] = useState<ReadonlySet<string>>(new Set());
   const [problem, setProblem] = useState<string | null>(null);
 
-  async function send(prompt: string): Promise<boolean> {
+  async function send(prompt: string, variations: number): Promise<boolean> {
     setProblem(null);
     setSending(true);
     try {
-      const result = await sendPrompt({ chatId, prompt, idempotencyKey: crypto.randomUUID() });
+      const result = await sendPrompt({ chatId, prompt, variations, idempotencyKey: crypto.randomUUID() });
       if (!result.ok) setProblem(result.error);
       return result.ok;
     } catch {
@@ -156,7 +157,7 @@ function FillWatcher({ fill }: { fill: FillState }) {
  * the newest result, so the new version shows as soon as it lands (plan 08).
  * Renders two grid items, so the layout's grid places them as columns.
  */
-export function ChatWorkspace({ chat }: { chat: Chat }) {
+export function ChatWorkspace({ chat, plan }: { chat: Chat; plan: PlanView }) {
   const done = doneVariations(chat);
   // Null until the user picks a variation: the preview follows the chat until then.
   const [chosenId, setChosenId] = useState<string | null>(null);
@@ -165,6 +166,7 @@ export function ChatWorkspace({ chat }: { chat: Chat }) {
   const [editingHeadline, setEditingHeadline] = useState(false);
   // Null in Generate mode; the chosen pill while the composer edits the selected version (plan 08).
   const [editKind, setEditKind] = useState<EditKind | null>(null);
+  const [variations, setVariations] = useState(DEFAULT_VARIATIONS);
   const previewTop = useRef<HTMLDivElement>(null);
   const composerTop = useRef<HTMLDivElement>(null);
   const actions = useChatActions(chat.id);
@@ -245,7 +247,10 @@ export function ChatWorkspace({ chat }: { chat: Chat }) {
         selectedId={selected?.asset.id ?? null}
         onSelect={select}
         onResize={toggleResize}
-        onGenerate={actions.send}
+        onGenerate={(prompt) => actions.send(prompt, variations)}
+        variations={variations}
+        onVariationsChange={setVariations}
+        plan={plan}
         generateBlocker={blocker}
         sending={actions.sending}
         problem={actions.problem}

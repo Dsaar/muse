@@ -123,7 +123,14 @@ export function downloadName(input: { title: string; variation: number; version:
   return `admuse-${slug(input.title)}-variation-${input.variation}-v${input.version}-${input.format.replace(":", "x")}`;
 }
 
-/** What a download adds after the presentation: a JPG at quality 90, as an attachment with its name. */
-export function downloadDelivery(name: string): string {
-  return `f_jpg/q_90/fl_attachment:${name}`;
+/** The long edge of a download without hd_download (plan 12). Pro and Team get the stored size. */
+export const STANDARD_DOWNLOAD_PX = 640;
+
+/**
+ * What a download adds after the presentation: without HD, a scale down to 640 px on the
+ * long edge (c_limit never enlarges), then a JPG at quality 90, as an attachment with its name.
+ */
+export function downloadDelivery(name: string, hd = true): string {
+  const scale = hd ? "" : `c_limit,w_${STANDARD_DOWNLOAD_PX},h_${STANDARD_DOWNLOAD_PX}/`;
+  return `${scale}f_jpg/q_90/fl_attachment:${name}`;
 }

@@ -33,7 +33,14 @@ import { db } from "../prisma/db";
 const USER_A = "user_check_edits_a";
 const USER_B = "user_check_edits_b";
 /** A Personal workspace: the user acts in their own id (plan 09). */
-const personal = (userId: string) => ({ userId, workspaceId: userId });
+/** Checks run with room to spare: credits are proven by npm run check:credits (plan 12). */
+const roomy = { limit: 1000, historyCutoff: null };
+/** The chat a createChatWithUpload call made (or found), or a thrown error. */
+function created<T extends { kind: string }>(result: T): Extract<T, { kind: "created" }> {
+  if (result.kind !== "created") throw new Error(`expected a chat, got ${result.kind}`);
+  return result as Extract<T, { kind: "created" }>;
+}
+const personal = (userId: string) => ({ userId, workspaceId: userId, allowance: roomy });
 
 let failures = 0;
 function report(ok: boolean, name: string, detail: string) {
@@ -67,8 +74,7 @@ async function newChat(userId: string) {
     prompt: "A bottle on a beach",
     idempotencyKey: randomUUID(),
   });
-  if (!made) throw new Error("createChatWithUpload made no chat");
-  return made;
+  return created(made);
 }
 
 /** A save step that reports a made-up image at generations/<id>, so finishJob runs for real without Cloudinary. */

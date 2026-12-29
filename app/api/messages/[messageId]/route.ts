@@ -1,6 +1,7 @@
 import { after, NextResponse, type NextRequest } from "next/server";
 import { requireWorkspace } from "@/lib/auth";
 import { getMessageStatus } from "@/lib/data/studio";
+import { getEntitlements } from "@/lib/entitlements";
 import { resumeStuck } from "@/lib/jobs/recover";
 import { isFinal } from "@/lib/data/types";
 import { parseId } from "@/lib/studio/params";
@@ -19,7 +20,8 @@ export async function GET(_request: NextRequest, ctx: RouteContext<"/api/message
   const messageId = parseId((await ctx.params).messageId);
   if (!messageId) return NextResponse.json({ error: "Bad message id." }, { status: 400, headers: noStore });
 
-  const status = await getMessageStatus(workspaceId, messageId);
+  const { historyCutoff } = await getEntitlements();
+  const status = await getMessageStatus(workspaceId, messageId, historyCutoff);
   if (!status) return NextResponse.json({ error: "Not found." }, { status: 404, headers: noStore });
 
   if (status.generations.some((g) => !isFinal(g.status))) {

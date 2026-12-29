@@ -5,19 +5,26 @@
  * requireWorkspace() (or requireUserId() for the uploader's own photo), then validates
  * its input, then scopes by the session's workspace (npm run check:auth proves the first
  * line). Chats land in the workspace open in the session (plan 09).
+ *
+ * Every paid action then reads the open workspace's plan from the same session
+ * (getEntitlements, plan 12) and hands its limit to the queue, which charges in the
+ * transaction that queues the jobs. A team without a plan is refused before any query.
  */
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
-import { requireUserId, requireWorkspace } from "@/lib/auth";
+import { requireUserId, requireWorkspace, type Session } from "@/lib/auth";
 import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
 import { findUpload, signUpload, uploadPublicId, type UploadTicket } from "@/lib/cloudinary/uploads";
 import { chatTitle, createChatWithUpload } from "@/lib/data/chats";
 import { setHeadline } from "@/lib/data/headlines";
 import { readyFacts, startRead } from "@/lib/data/product-reads";
 import { cleanHeadline } from "@/lib/actions/presentation";
-import { queueEdit, queueFill, queuePrompt, queueRetry } from "@/lib/jobs/queue";
+import { getEntitlements, nextPeriodStart, type Entitlements } from "@/lib/entitlements";
+import { queueEdit, queueFill, queuePrompt, queueRetry, type Payer } from "@/lib/jobs/queue";
+import { DEFAULT_VARIATIONS } from "@/lib/plans";
+import { noCreditsMessage, noPlanMessage, tooManyVariationsMessage, tooOldMessage } from "@/lib/studio/credits-copy";
 import { runRead } from "@/lib/jobs/read";
 import { runJob, runJobs } from "@/lib/jobs/run";
 import { editKinds, editRules, hasWords, PROMPT_MAX_LENGTH } from "@/lib/studio/rules";
@@ -40,10 +47,31 @@ const promptSchema = z
   .refine((prompt) => prompt === null || prompt.length <= PROMPT_MAX_LENGTH);
 /** One per press, made by the browser, so a repeat of the same press does nothing new (invariant 3). */
 const idempotencyKeySchema = z.uuid();
+/** 2 to 4 variations; the plan's maxVariations is checked after (plan 12). */
+const variationsSchema = z.int().min(2).max(4).default(DEFAULT_VARIATIONS);
+
+/** The session plus what its open workspace's plan allows: who pays, and how much is there. */
+async function payerFor(session: Session): Promise<{ payer: Payer; entitlements: Entitlements }> {
+  const entitlements = await getEntitlements();
+  return { entitlements, payer: { ...session, allowance: { limit: entitlements.monthlyGenerations, historyCutoff: entitlements.historyCutoff } } };
+}
+
+/** Why a paid press can't go ahead before any query, or null when it may: a team without a plan, or too many variations. */
+function planRefusal(entitlements: Entitlements, variations = 1): string | null {
+  if (entitlements.plan === "none") return noPlanMessage(entitlements.canBuy === "team");
+  if (variations > entitlements.maxVariations) return tooManyVariationsMessage(entitlements.maxVariations);
+  return null;
+}
+
+/** The words for a refusal the queue gave: not enough left, or a chat past the plan's history. */
+function queueRefusal(result: { kind: "no_credits"; left: number } | { kind: "too_old" }, entitlements: Entitlements): string {
+  return result.kind === "too_old" ? tooOldMessage : noCreditsMessage(result.left, nextPeriodStart(new Date()), entitlements.canBuy);
+}
 
 const createChatInput = z.object({
   uploadId: z.uuid(),
   prompt: promptSchema,
+  variations: variationsSchema,
   idempotencyKey: idempotencyKeySchema,
   // Only a label to tell products apart; the pixels' facts come from Cloudinary.
   filename: z
@@ -77,15 +105,19 @@ export type CreateChatProblem = { error: string; startOver: boolean };
 /**
  * Generate in a new chat: check with Cloudinary that the uploaded photo is really this
  * user's image, then save the chat in the open workspace with the photo and the first
- * prompt's 2 queued jobs in one transaction, and open the chat. The jobs run after the
- * response (plan 06). Nothing is charged yet.
+ * prompt's queued jobs in one transaction, charged in that same transaction (plan 12),
+ * and open the chat. The jobs run after the response (plan 06). A prompt that doesn't fit
+ * the pool makes no chat, and the photo stays uploaded for another try.
  */
 export async function createChat(input: unknown): Promise<CreateChatProblem> {
   const session = await requireWorkspace();
   const { userId, workspaceId } = session;
   const parsed = createChatInput.safeParse(input);
   if (!parsed.success) return { error: "Add a photo, and keep the prompt under 500 characters.", startOver: false };
-  const { uploadId, prompt, filename, idempotencyKey } = parsed.data;
+  const { uploadId, prompt, filename, variations, idempotencyKey } = parsed.data;
+  const { payer, entitlements } = await payerFor(session);
+  const refused = planRefusal(entitlements, variations);
+  if (refused) return { error: refused, startOver: false };
 
   // The path is rebuilt from the session, so someone else's uploadId points at nothing.
   let found;
@@ -101,16 +133,18 @@ export async function createChat(input: unknown): Promise<CreateChatProblem> {
       : { error: "That photo can't be used. Upload a JPG, PNG or WebP up to 10 MB.", startOver: true };
   }
 
-  const created = await createChatWithUpload(session, {
+  const created = await createChatWithUpload(payer, {
     upload: found.upload,
     // An empty prompt takes its title from the product read, if it's ready.
     title: chatTitle(prompt, prompt ? null : await readyFacts(userId, found.upload.publicId)),
     originalFilename: filename || null,
     prompt,
+    variations,
     idempotencyKey,
   });
   // The same photo already opened a chat in the workspace this user just left.
-  if (!created) return { error: "That photo is already in a chat in another workspace. Upload it again.", startOver: true };
+  if (created.kind === "elsewhere") return { error: "That photo is already in a chat in another workspace. Upload it again.", startOver: true };
+  if (created.kind === "no_credits") return { error: queueRefusal(created, entitlements), startOver: false };
   const { chatId, generationIds } = created;
   // After the response, and after the commit above (invariant 5). A repeat press queues nothing.
   if (generationIds.length > 0) after(() => runJobs(workspaceId, generationIds));
@@ -123,10 +157,10 @@ export async function createChat(input: unknown): Promise<CreateChatProblem> {
 /** What a chat action tells the composer. */
 export type ChatActionResult = { ok: true } | { ok: false; error: string };
 
-const sendPromptInput = z.object({ chatId: z.uuid(), prompt: promptSchema, idempotencyKey: idempotencyKeySchema });
+const sendPromptInput = z.object({ chatId: z.uuid(), prompt: promptSchema, variations: variationsSchema, idempotencyKey: idempotencyKeySchema });
 
 /**
- * Generate in a chat of the open workspace: 2 variations from the chat's product photo.
+ * Generate in a chat of the open workspace: 2 to 4 variations from the chat's product photo.
  * The prompt may be empty: every variation is art directed either way (plan 07).
  * One prompt at a time per chat, whoever in the team sends it; a repeat of the same
  * press returns without new jobs.
@@ -135,10 +169,14 @@ export async function sendPrompt(input: unknown): Promise<ChatActionResult> {
   const session = await requireWorkspace();
   const parsed = sendPromptInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Keep the prompt under 500 characters." };
+  const { payer, entitlements } = await payerFor(session);
+  const refused = planRefusal(entitlements, parsed.data.variations);
+  if (refused) return { ok: false, error: refused };
 
-  const result = await queuePrompt(session, parsed.data);
+  const result = await queuePrompt(payer, parsed.data);
   if (result.kind === "not_found") return { ok: false, error: "This chat isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for these variations to finish." };
+  if (result.kind === "no_credits" || result.kind === "too_old") return { ok: false, error: queueRefusal(result, entitlements) };
   if (result.kind === "queued") after(() => runJobs(session.workspaceId, result.generationIds));
 
   refresh();
@@ -181,10 +219,14 @@ export async function sendEdit(input: unknown): Promise<ChatActionResult> {
     const custom = parsed.error.issues.find((issue) => issue.code === "custom");
     return { ok: false, error: custom?.message ?? "Couldn't apply that edit." };
   }
+  const { payer, entitlements } = await payerFor(session);
+  const refused = planRefusal(entitlements);
+  if (refused) return { ok: false, error: refused };
 
-  const result = await queueEdit(session, parsed.data);
+  const result = await queueEdit(payer, parsed.data);
   if (result.kind === "not_found") return { ok: false, error: "That version isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for the current images to finish." };
+  if (result.kind === "no_credits" || result.kind === "too_old") return { ok: false, error: queueRefusal(result, entitlements) };
   if (result.kind === "queued") after(() => runJobs(session.workspaceId, result.generationIds));
 
   refresh();
@@ -202,10 +244,14 @@ export async function makeFill(input: unknown): Promise<ChatActionResult> {
   const session = await requireWorkspace();
   const parsed = makeFillInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Couldn't make the 16:9 version." };
+  const { payer, entitlements } = await payerFor(session);
+  const refused = planRefusal(entitlements);
+  if (refused) return { ok: false, error: refused };
 
-  const result = await queueFill(session, parsed.data);
+  const result = await queueFill(payer, parsed.data);
   if (result.kind === "not_found") return { ok: false, error: "That version isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for the current images to finish." };
+  if (result.kind === "no_credits" || result.kind === "too_old") return { ok: false, error: queueRefusal(result, entitlements) };
   if (result.kind === "queued") after(() => runJobs(session.workspaceId, result.generationIds));
 
   refresh();
@@ -237,15 +283,19 @@ export async function saveHeadline(input: unknown): Promise<ChatActionResult> {
 
 const retryInput = z.object({ generationId: z.uuid(), idempotencyKey: idempotencyKeySchema });
 
-/** Retry one failed variation: a new job in the same slot. Pressing twice makes one. */
+/** Retry one failed variation: a new job in the same slot, costing 1 (the failure refunded it). Pressing twice makes one. */
 export async function retryGeneration(input: unknown): Promise<ChatActionResult> {
   const session = await requireWorkspace();
   const parsed = retryInput.safeParse(input);
   if (!parsed.success) return { ok: false, error: "Couldn't retry that variation." };
+  const { payer, entitlements } = await payerFor(session);
+  const refused = planRefusal(entitlements);
+  if (refused) return { ok: false, error: refused };
 
-  const result = await queueRetry(session, parsed.data);
+  const result = await queueRetry(payer, parsed.data);
   if (result.kind === "not_found") return { ok: false, error: "That variation isn't available anymore." };
   if (result.kind === "not_failed") return { ok: false, error: "Only a failed variation can be retried." };
+  if (result.kind === "no_credits" || result.kind === "too_old") return { ok: false, error: queueRefusal(result, entitlements) };
   if (result.kind === "queued") {
     const generationId = result.generationId;
     after(() => runJob(session.workspaceId, generationId).catch((error) => console.error(`[job ${generationId}] runner crashed`, error)));

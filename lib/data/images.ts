@@ -102,10 +102,10 @@ export function formatViews(ad: StoredImage, fill: StoredImage | null, headline:
  * quality 90 that Cloudinary sends as an attachment called `<name>.jpg`. Null for 16:9
  * before the fill exists. Dev samples download their file, uncropped.
  */
-export function downloadUrl(ad: StoredImage, fill: StoredImage | null, headline: string | null, format: Format, name: string): string | null {
+export function downloadUrl(ad: StoredImage, fill: StoredImage | null, headline: string | null, format: Format, name: string, hd = true): string | null {
   const source = formatSource(ad, fill, format);
   if (!source) return null;
   if (source.publicId.startsWith(devPrefix)) return devImages(source, "").full.src;
   const { transformation } = presentation(format, source, headline, ad.width);
-  return signedEncodedUrl(source, [transformation, downloadDelivery(name)].filter(Boolean).join("/"));
+  return signedEncodedUrl(source, [transformation, downloadDelivery(name, hd)].filter(Boolean).join("/"));
 }

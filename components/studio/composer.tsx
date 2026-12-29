@@ -7,8 +7,11 @@ import { ChoiceChips } from "@/components/ui/choice-chips";
 import { IconButton } from "@/components/ui/icon-button";
 import { ImageTile } from "@/components/ui/image-tile";
 import { PromptField } from "@/components/ui/prompt-field";
-import type { ImageRef } from "@/lib/data/types";
+import { CreditNote } from "@/components/billing/credit-note";
+import type { ImageRef, PlanView } from "@/lib/data/types";
+import { creditBlock } from "@/lib/studio/credits-copy";
 import { editKinds, editRules, PROMPT_MAX_LENGTH, type EditKind } from "@/lib/studio/rules";
+import { VariationPicker } from "./variation-picker";
 
 /** Why an action that isn't built yet is disabled. */
 export const notConnected = "Not connected yet";
@@ -63,6 +66,10 @@ type ComposerProps = {
   mode: "chat" | "new";
   /** How many variations Generate makes. */
   variations: number;
+  /** Chats: pick 2 to 4 variations on the Generate line (plan 12). */
+  onVariationsChange?: (count: number) => void;
+  /** The open workspace's plan and generations left: blocks a press that can't fit and says why (plan 12). */
+  plan?: PlanView;
   /** A done variation is selected, so Resize and Edit have something to act on. */
   hasSelection?: boolean;
   onResize?: () => void;
@@ -100,12 +107,15 @@ function TargetLine({ target, waiting, onStop }: { target: EditTarget | null; wa
  * The prompt, what it makes, and the actions under it. In a chat, Send means Generate
  * from the product photo, until Edit puts the composer in edit mode for the selected
  * version: then Send runs the chosen pill (Edit, Background or Remove) on it (plan 08).
- * A Generate prompt may be blank (plan 07). Nothing is charged until billing, so the line
- * under the prompt counts images, not credits.
+ * A Generate prompt may be blank (plan 07). Each image costs 1 generation (plan 12): a press
+ * that needs more than is left, or any press in a team without a plan, is blocked with
+ * the server's own words and an Upgrade note.
  */
 export function Composer({
   mode,
   variations,
+  onVariationsChange,
+  plan,
   hasSelection = false,
   onResize,
   onAttach,
@@ -128,7 +138,8 @@ export function Composer({
   if (edit) {
     const pill = pills[edit.kind];
     const rule = editRules[edit.kind];
-    const blocker = generateBlocker ?? (edit.target ? null : "Pick a version to edit");
+    const editCredit = plan ? creditBlock(plan, 1) : null;
+    const blocker = generateBlocker ?? editCredit ?? (edit.target ? null : "Pick a version to edit");
     const hint = blocker ?? (pending ? "Sending…" : undefined);
     const tooLong = prompt.trim().length > rule.maxLength;
     const canSend = !blocker && !pending && !tooLong && (!rule.required || prompt.trim().length > 0);
@@ -164,8 +175,9 @@ export function Composer({
           onSubmit={(text) => void send(text)}
         />
         <p className="px-4 font-mono text-xs uppercase text-ink-subtle">
-          {pill.line} · 1 image{edit.target ? ` from V${edit.target.version}` : ""}
+          {pill.line} · 1 image{edit.target ? ` from V${edit.target.version}` : ""} · 1 generation
         </p>
+        {editCredit && plan ? <CreditNote message={editCredit} plan={plan} /> : null}
         <div className="flex flex-wrap gap-3 md:px-2.5 xl:flex-nowrap xl:justify-between xl:gap-2">
           <Button variant="action" size="snug" icon={pill.icon} disabled={!canSend} title={hint} onClick={() => void send()}>
             {pending ? "Sending…" : pill.action}
@@ -183,9 +195,11 @@ export function Composer({
 
   const connected = onGenerate !== undefined;
   const pendingHint = mode === "new" ? "Saving your chat…" : "Sending…";
-  const generateHint = connected ? (generateBlocker ?? (pending ? pendingHint : undefined)) : notConnected;
+  const credit = plan ? creditBlock(plan, variations) : null;
+  const blocker = generateBlocker ?? credit;
+  const generateHint = connected ? (blocker ?? (pending ? pendingHint : undefined)) : notConnected;
   // The prompt is optional: an empty one is art directed from the photo (plan 07).
-  const canGenerate = connected && !generateBlocker && !pending;
+  const canGenerate = connected && !blocker && !pending;
 
   async function generate(text: string = prompt) {
     if (!canGenerate || !onGenerate) return;
@@ -202,7 +216,7 @@ export function Composer({
         defaultValue={prompt}
         maxLength={PROMPT_MAX_LENGTH}
         submitLabel="Send to generate"
-        submitDisabled={!connected || Boolean(generateBlocker) || pending}
+        submitDisabled={!connected || Boolean(blocker) || pending}
         allowEmpty
         submitHint={generateHint}
         attachLabel="Add a product photo"
@@ -210,7 +224,18 @@ export function Composer({
         onValueChange={setPrompt}
         onSubmit={(text) => void generate(text)}
       />
-      <p className="px-4 font-mono text-xs uppercase text-ink-subtle">Generate · {variations} variations</p>
+      {onVariationsChange && plan ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 font-mono text-xs uppercase text-ink-subtle">
+          <span>Generate ·</span>
+          <VariationPicker value={variations} onChange={onVariationsChange} max={plan.maxVariations} left={plan.left} compact />
+          <span>variations · {variations} generations</span>
+        </div>
+      ) : (
+        <p className="px-4 font-mono text-xs uppercase text-ink-subtle">
+          Generate · {variations} variations{plan ? ` · ${variations} generations` : ""}
+        </p>
+      )}
+      {credit && plan ? <CreditNote message={credit} plan={plan} /> : null}
       <div className="flex flex-wrap gap-3 md:px-2.5 xl:flex-nowrap xl:justify-between xl:gap-2">
         <Button
           variant="action"

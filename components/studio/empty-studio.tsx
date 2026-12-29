@@ -2,23 +2,19 @@
 
 import { useRef, useState, useTransition } from "react";
 import { createChat, readProduct, startUpload } from "@/app/studio/actions";
-import { ChoiceChips } from "@/components/ui/choice-chips";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { Dropzone, type DropzoneStatus } from "@/components/ui/dropzone";
 import { Panel } from "@/components/ui/panel";
-import { Tag } from "@/components/ui/tag";
-import { GENERATE_VARIATIONS } from "@/lib/plans";
+import { DEFAULT_VARIATIONS } from "@/lib/plans";
 import { productPhotoHint, productPhotoRule } from "@/lib/studio/rules";
-import type { Usage } from "@/lib/data/types";
+import type { PlanView } from "@/lib/data/types";
 import { Composer } from "./composer";
 import { ConversationTopBar } from "./conversation-top-bar";
 import { MessageBubble } from "./message-bubble";
+import { VariationPicker } from "./variation-picker";
 import { PreviewPanel } from "./preview-panel";
 import { uploadPhoto, type PhotoUpload } from "./upload-photo";
 
-const variationChoices = [2, 3, 4];
-/** Every prompt makes 2 for now; 3 and 4 come with billing's Pro plan (plan 06). */
-const moreLater = "More variations come with Pro";
 
 type Photo = { file: File; status: DropzoneStatus; uploadId: string | null };
 
@@ -79,11 +75,12 @@ function usePhotoUpload() {
  * A new chat before its first prompt: a welcome line, the product photo, how many
  * variations, and the prompt. The photo uploads to Cloudinary as soon as it's chosen.
  */
-export function EmptyStudio({ usage }: { usage: Usage }) {
+export function EmptyStudio({ plan }: { plan: PlanView }) {
   const photoInput = useRef<HTMLInputElement>(null);
   const { photo, change, fail, retry } = usePhotoUpload();
   const [pending, startTransition] = useTransition();
   const [problem, setProblem] = useState<string | null>(null);
+  const [variations, setVariations] = useState(DEFAULT_VARIATIONS);
 
   const blocker = !photo
     ? "Add a product photo first"
@@ -96,7 +93,7 @@ export function EmptyStudio({ usage }: { usage: Usage }) {
   function generate(prompt: string) {
     if (!photo?.uploadId) return;
     // One key per press, so a repeat of this press can't queue a second message.
-    const input = { uploadId: photo.uploadId, prompt, filename: photo.file.name, idempotencyKey: crypto.randomUUID() };
+    const input = { uploadId: photo.uploadId, prompt, filename: photo.file.name, variations, idempotencyKey: crypto.randomUUID() };
     setProblem(null);
     startTransition(async () => {
       // On success the action redirects to the new chat and never returns.
@@ -105,7 +102,6 @@ export function EmptyStudio({ usage }: { usage: Usage }) {
       else setProblem(result.error);
     });
   }
-  const options = variationChoices.map((count) => ({ value: String(count), label: String(count), disabled: count !== GENERATE_VARIATIONS }));
 
   return (
     <>
@@ -129,15 +125,7 @@ export function EmptyStudio({ usage }: { usage: Usage }) {
                 <span className="font-mono text-code uppercase text-ink-muted">
                   Variations
                 </span>
-                {/* Disabled chips let the pointer through, so the wrapper's title shows on them. */}
-                <span title={moreLater}>
-                  <ChoiceChips label={`Variations. ${moreLater}.`} options={options} value={String(GENERATE_VARIATIONS)} />
-                </span>
-                {usage.plan === "free" ? (
-                  <Tag tone="mint" size="sm">
-                    Pro
-                  </Tag>
-                ) : null}
+                <VariationPicker value={variations} onChange={setVariations} max={plan.maxVariations} left={plan.left} />
               </div>
               {problem ? (
                 <p role="alert" className="text-xs font-medium text-ink">
@@ -148,7 +136,8 @@ export function EmptyStudio({ usage }: { usage: Usage }) {
           </div>
           <Composer
             mode="new"
-            variations={GENERATE_VARIATIONS}
+            variations={variations}
+            plan={plan}
             onAttach={() => photoInput.current?.click()}
             onGenerate={generate}
             generateBlocker={blocker}
