@@ -1,6 +1,6 @@
 # 11 · Pricing page
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -133,11 +133,11 @@ Lines come from a small function in `components/pricing/plan-lines.ts` that read
 ## Steps
 
 - [x] 1. **Catalog.** Rewrite `lib/plans.ts` with `plans`, `planOrder` and the types above, and remove `planLimits`. `getUsage` reads `plans[plan]`. Update the comments in `lib/entitlements.ts` to name the three keys and `org:team`. (check: `npm run typecheck`, and the studio header still shows 200 credits left for a fresh workspace)
-- [ ] 2. **Primitives.** Button `xl` and `iconEnd` (type classes moved per size), Tag `xl` and `iconEnd`, Divider `tone`, `--text-plan` token, StudioHeader `active`. Add a "Pricing pieces (plan 11)" panel to `/design-system` showing the new sizes and the three plan cards. (check: `/design-system` at 1440, with every existing button identical to before by screenshot comparison)
-- [ ] 3. **Photo.** Crop the bottle (x 28–488, y 580–1004) from the design with a scratchpad `sharp` script. Paint the four corner marks and the teal streak out with the sampled page color, and save `public/pricing/perfume.png`. (check: open the file, no marks or streak in it)
-- [ ] 4. **Page.** `app/pricing/page.tsx` (metadata "Pricing · AdMuse"), `components/pricing/{pricing-header,plan-card,plan-lines,free-plan-action,pricing-footer}.tsx`. (check: `npm run build` lists `/pricing` as partially prerendered, and signed out `curl -sI localhost:3000/pricing` is 200 with no redirect)
-- [ ] 5. **Screenshots.** Playwright at 1440, 1280, 1024, 768 and 390, signed out and signed in (sign in token, plan 09). Compare with the design, list the differences, fix, repeat. (check: no horizontal overflow at any width, `document.documentElement.scrollWidth === innerWidth`)
-- [ ] 6. **Checks.** lint, typecheck, build, `check:auth`.
+- [x] 2. **Primitives.** Button `xl` and `iconEnd` (type classes moved per size), Tag `xl` and `iconEnd`, Divider `tone`, `--text-plan` token, StudioHeader `active`. Add a "Pricing pieces (plan 11)" panel to `/design-system` showing the new sizes and the three plan cards. (check: `/design-system` at 1440, with every existing button identical to before by screenshot comparison)
+- [x] 3. **Photo.** Crop the bottle (x 28–488, y 580–1004) from the design with a scratchpad `sharp` script. Paint the four corner marks and the teal streak out with the sampled page color, and save `public/pricing/perfume.png`. (check: open the file, no marks or streak in it)
+- [x] 4. **Page.** `app/pricing/page.tsx` (metadata "Pricing · AdMuse"), `components/pricing/{pricing-header,plan-card,plan-lines,free-plan-action,pricing-footer}.tsx`. (check: `npm run build` lists `/pricing` as partially prerendered, and signed out `curl -sI localhost:3000/pricing` is 200 with no redirect)
+- [x] 5. **Screenshots.** Playwright at 1440, 1280, 1024, 768 and 390, signed out and signed in (sign in token, plan 09). Compare with the design, list the differences, fix, repeat. (check: no horizontal overflow at any width, `document.documentElement.scrollWidth === innerWidth`)
+- [x] 6. **Checks.** lint, typecheck, build, `check:auth`.
 
 ## Files
 
@@ -167,8 +167,25 @@ Lines come from a small function in `components/pricing/plan-lines.ts` that read
 
 ## Result
 
-Filled at close-out.
+`/pricing` is live for everyone. It shows Free ($0, 10 generations, 2 variations), Pro ($19, 200, 4, HD downloads, full chat history) and Team ($49, everything in Pro, 600 shared, up to 5 people), every number read from `lib/plans.ts`. Signed out, the header is the plain one and Get started goes to `/sign-up`. Signed in, it's the studio header with Pricing active (the test account showed 200 credits) and Get started goes to `/studio`. Upgrade to Pro and Start a team are `aria-disabled`, described by "Payments open soon." 0 generations spent.
+
+Verified: lint, typecheck, build (`/pricing` is ◐ partial prerender), `check:auth` (10 entry points, unchanged). Signed out `curl` is 200 with no redirect. No horizontal overflow at 390, 768, 1024, 1280, 1439, 1440 and 1600, signed out, and at 1440 and 390 signed in. The 32 existing Button variant, size and align combinations give the same class set as before (compared against `HEAD` with a script). Principle: Pro set to 201 made the Pro card say "201 generations / month" and the signed in header say 201 credits, then reverted.
+
+How it differed from the plan, and why:
+
+- **The side by side layout starts at 1440 px, not 1280.** At 1280 "YOUR PLAN" wrapped to three lines and "$49 / month" broke, because each card was only ~262 px wide. A `--breakpoint-wide: 90rem` token (the design's width) adds the `wide:` variant. From 1024 to 1439 px the intro sits above three roomy cards.
+- **The title is `text-hero-sm` (56 px), not `text-hero`.** "CHOOSE" measures 235 px wide on the design, and that matches 56 px of Chakra Petch. 82 px wrapped "YOUR PLAN".
+- **Feature lines are 16 px below 1536 px and 19 px from there.** At 19 px "200 generations / month" wrapped, with "/" ending the line. The blurbs and buttons stay at 19 px from 1440 px.
+- **The blurb holds 3 lines at 1024 px and from 1440 px, and 2 lines between**, so each card's divider and list start level.
+- **A new `outline` Button variant** (an ink border 1.5 px) for Get started and Start a team. Passing `border-ink` to `secondary` would have fought its `border-line-soft`.
+- **The arrow on Upgrade to Pro sits after the label, not pinned to the right edge.** Pinned, it covered the label on cards narrower than ~250 px.
+- **Button labels (`cta`) and `featuredPlan` moved into the catalog**, so the page has no plan key literals.
+- **Free has a note too, "No card needed."**, so all three buttons line up.
+- **Files:** `free-plan-action.tsx` became `plan-actions.tsx` (Free's live and fallback buttons, and the paid one), plus `pricing-photo.tsx`, `app/design-system/_parts/pricing-states.tsx`, and a line in `extra-tokens.tsx`.
+- **The photo's cream is mapped to white** in the crop. Multiply over the page cream left a darker rectangle until then.
+
+The one short prompt that would have produced this in one pass: "Build /pricing from the design with Free, Pro and Team from one catalog in lib/plans.ts. Put the intro beside the cards only from 1440 px and above them below that. Free links to sign up or the studio, and paid buttons are disabled with a note until payments."
 
 ## What we learned
 
-Filled at close-out.
+One catalog that both the credit counter and the page read means the price list can't drift from what the app enforces. A one line edit proved it end to end. And a three column layout drawn for 1440 px needs its own breakpoint at 1440: Tailwind's `xl` (1280) is the wrong place to switch, because content that fits the design's width is exactly what doesn't fit 160 px narrower.
