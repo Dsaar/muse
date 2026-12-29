@@ -35,7 +35,7 @@ type VariationTileProps = {
   onSelect?: () => void;
   /** Image sizes hint for next/image. */
   sizes?: string;
-  /** A failed job gave its credit back. False until billing charges anything. */
+  /** A failed job gave its generation back (a refund entry, plan 12). False for jobs from before billing, which cost 0. */
   refunded?: boolean;
   /** Failed only: start a new try in this slot. Without it, no Retry button shows. */
   onRetry?: () => void;

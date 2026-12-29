@@ -7,7 +7,7 @@ type Job = { status: GenerationStatus; refunded: boolean };
 /**
  * The assistant's reply to a prompt, built from its generations. There's no language
  * model: the app says what happened, nothing more. Credits are mentioned only when a
- * failed job really gave one back (nothing is charged until billing, plan 06).
+ * failed job really gave one back (a refund entry, plan 12; jobs from before billing cost 0).
  */
 export function assistantLine(kind: MessageKind, jobs: Job[]): string {
   const total = jobs.length;

@@ -148,7 +148,7 @@ Defaults picked (say if any should change):
 - [x] 9. **Pricing page.** Paid buttons are live. Signed out goes to sign up. On Free, Pro opens checkout. On your current plan, the button is "Current plan", disabled. On Team: in Personal it's Create a team, as an admin of a team with no plan it opens checkout, and as a member it's "Ask a team admin to subscribe". Notes become "Cancel anytime." and "Billed to the team." (check: screenshots at 390 and 1440 px, signed out, Free, Pro, team admin and team member)
 - [x] 10. **Design system.** A Billing panel with every pill state, the Upgrade button, the composer notes and the too old chat note. (check: `/design-system` renders at 390 and 1440 px)
 - [ ] 11. **End to end in the browser** (Playwright, test users, Clerk's test card). A Free user sees `FREE · 10 LEFT` and only 2 variations. Upgrade opens the drawer, they pay with 4242, and the pill shows `PRO · 200 LEFT`. They make 4 variations: `PRO · 196`, 4 charge entries. They create a team: `TEAM · NO PLAN` and Generate refused, with an invite still sendable. As admin they subscribe to Team: `TEAM · 600`. One prompt with 2 variations: `TEAM · 598`, and Personal still at 196. (check: screenshots, ledger rows, `audit:credits` ✅. 6 real generations)
-- [ ] 12. **Docs.** Update `docs/data-model.md` (billing is live, the charge statement, entitlements and Usage view fields, `historyCutoff`), and propose the AGENTS.md lines. (check: read through)
+- [x] 12. **Docs.** Update `docs/data-model.md` (billing is live, the charge statement, entitlements and Usage view fields, `historyCutoff`), and propose the AGENTS.md lines. (check: read through)
 
 ## Files
 
