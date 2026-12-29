@@ -1,5 +1,5 @@
 import { ArrowRight } from "lucide-react";
-import { FreePlanActionFallback, PaidPlanAction } from "@/components/pricing/plan-actions";
+import { PlanActionFallback } from "@/components/pricing/plan-actions";
 import { PlanCard } from "@/components/pricing/plan-card";
 import { Button } from "@/components/ui/button";
 import { Divider } from "@/components/ui/divider";
@@ -44,8 +44,9 @@ export function PricingStates() {
               key={key}
               plan={plan}
               featured={key === featuredPlan}
-              note={free ? "No card needed." : "Payments open soon."}
-              action={(noteId) => (free ? <FreePlanActionFallback label={plan.cta} /> : <PaidPlanAction label={plan.cta} featured={key === featuredPlan} noteId={noteId} />)}
+              note={free ? "No card needed." : plan.payer === "organization" ? "Billed to the team." : "Cancel anytime."}
+              // Signed out, every card's button is sign up (plan 12); the signed in states are in the Billing panel.
+              action={() => <PlanActionFallback label={plan.cta} featured={key === featuredPlan} />}
             />
           );
         })}

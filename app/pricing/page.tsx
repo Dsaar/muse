@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { FreePlanAction, FreePlanActionFallback, PaidPlanAction } from "@/components/pricing/plan-actions";
+import { PlanAction, PlanActionFallback } from "@/components/pricing/plan-actions";
 import { PlanCard } from "@/components/pricing/plan-card";
 import { PricingFooter } from "@/components/pricing/pricing-footer";
 import { PricingHeader } from "@/components/pricing/pricing-header";
@@ -14,9 +14,9 @@ import { featuredPlan, planOrder, plans } from "@/lib/plans";
 export const metadata: Metadata = { title: "Pricing · AdMuse" };
 
 /**
- * Public. The plans come from lib/plans.ts and prerender; only the header and Free's
- * button read the session, each behind its own <Suspense>. Payments aren't connected
- * (plan 11), so the paid buttons say so instead of acting.
+ * Public. The plans come from lib/plans.ts and prerender; only the header and each card's
+ * button read the session, each behind its own <Suspense>. The paid buttons open Clerk's
+ * checkout for the open workspace's plan (plan 12).
  *
  * From 1440 px (wide, the design's width): the intro and photo on the left, three cards on the right. From 1024 px
  * the intro moves above three cards. Below that it's one column, cards first, no photo.
@@ -51,17 +51,13 @@ export default function PricingPage() {
                 key={key}
                 plan={plan}
                 featured={featured}
-                note={free ? "No card needed." : "Payments open soon."}
+                note={free ? "No card needed." : plan.payer === "organization" ? "Billed to the team." : "Cancel anytime."}
                 className="wide:mb-16 wide:mt-5"
-                action={(noteId) =>
-                  free ? (
-                    <Suspense fallback={<FreePlanActionFallback label={plan.cta} />}>
-                      <FreePlanAction label={plan.cta} />
-                    </Suspense>
-                  ) : (
-                    <PaidPlanAction label={plan.cta} featured={featured} noteId={noteId} />
-                  )
-                }
+                action={(noteId) => (
+                  <Suspense fallback={<PlanActionFallback label={plan.cta} featured={featured} />}>
+                    <PlanAction planKey={key} label={plan.cta} featured={featured} noteId={noteId} />
+                  </Suspense>
+                )}
               />
             );
           })}

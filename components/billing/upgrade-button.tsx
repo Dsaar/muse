@@ -2,7 +2,7 @@
 
 import { useClerk } from "@clerk/nextjs";
 import { CheckoutButton } from "@clerk/nextjs/experimental";
-import { Zap, type LucideIcon } from "lucide-react";
+import { ArrowRight, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 
@@ -17,8 +17,10 @@ type UpgradeButtonProps = {
   children?: React.ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
-  icon?: LucideIcon;
-  iconEnd?: LucideIcon;
+  /** The filled bolt before the label. Plain values only: server components render this button (icons can't cross). */
+  bolt?: boolean;
+  /** An arrow after the label, like the pricing page's featured button. */
+  arrow?: boolean;
   className?: string;
 };
 
@@ -28,7 +30,9 @@ type UpgradeButtonProps = {
  * plan, then the server components read again, so the header shows it at once. Only for
  * signed in people: Team needs the team open (Clerk throws without an active organization).
  */
-export function UpgradeButton({ plan, planId, children = "Upgrade", variant = "action", size = "md", icon = Zap, iconEnd, className }: UpgradeButtonProps) {
+export function UpgradeButton({ plan, planId, children = "Upgrade", variant = "action", size = "md", bolt = true, arrow = false, className }: UpgradeButtonProps) {
+  const icon = bolt ? Zap : undefined;
+  const iconEnd = arrow ? ArrowRight : undefined;
   const clerk = useClerk();
   const router = useRouter();
 
@@ -47,7 +51,7 @@ export function UpgradeButton({ plan, planId, children = "Upgrade", variant = "a
 
   return (
     <CheckoutButton planId={planId} planPeriod="month" for={plan === "team" ? "organization" : "user"} onSubscriptionComplete={() => void completed()}>
-      <Button variant={variant} size={size} icon={icon} iconEnd={iconEnd} iconFilled={icon === Zap} className={className}>
+      <Button variant={variant} size={size} icon={icon} iconEnd={iconEnd} iconFilled={bolt} className={className}>
         {children}
       </Button>
     </CheckoutButton>

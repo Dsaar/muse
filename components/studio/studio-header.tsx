@@ -8,7 +8,7 @@ import { TeamSwitcher } from "./team-switcher";
 
 /**
  * The app header with the open workspace's plan and generations left: a team's are its own pool (plans 09, 12).
- * On Free, or in a team without a plan for its admin, Upgrade opens Clerk's checkout from 1024 px, and the pill links to /pricing.
+ * On Free, or in a team without a plan for its admin, Upgrade opens Clerk's checkout from 1280 px (where the switcher has left the header), and the pill links to /pricing.
  * Reads the session, so it sits inside <Suspense>. The pricing page shows it too, signed in (plan 11).
  * If the plan or usage can't be read, the header shows without the pill, so the page's error state can show.
  */

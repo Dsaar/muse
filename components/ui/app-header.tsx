@@ -133,7 +133,7 @@ export function AppHeader({ active, plan, upgrade, account, unreadNotifications,
 
       <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end lg:gap-4 xl:gap-8">
         {plan ? <PlanPill {...plan} /> : null}
-        {upgrade ? <div className="max-lg:hidden">{upgrade}</div> : null}
+        {upgrade ? <div className="max-xl:hidden">{upgrade}</div> : null}
         <NotificationButton unread={unreadNotifications} />
         {account}
       </div>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PricingStates } from "./_parts/pricing-states";
+import { BillingStates } from "./_parts/billing-states";
 import {
   Box,
   Download,
@@ -312,6 +313,10 @@ export default function DesignSystemPage() {
 
       <Panel title="Pricing" suffix="(plan 11, not on the board)">
         <PricingStates />
+      </Panel>
+
+      <Panel title="Billing" suffix="(plan 12, not on the board)">
+        <BillingStates />
       </Panel>
 
       <Panel title="Tokens" suffix="(not on the board)">
