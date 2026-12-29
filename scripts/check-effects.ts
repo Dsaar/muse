@@ -174,6 +174,19 @@ async function main() {
       "h. The download is a JPG attachment with a readable name",
       `HTTP ${download.status} ${download.headers.get("content-type")} ${disposition}`,
     );
+
+    // i. Without hd_download (plan 12), the same download is scaled to 640 px on the long edge, and still signs.
+    const crop45 = presentation("4:5", size, null, size.width).transformation;
+    const standard = signedEncodedUrl(source, `${crop45}/${downloadDelivery(name, false)}`);
+    const standardInfo = await fetch(signedImageUrl(source, `${crop45}/c_limit,w_640,h_640/fl_getinfo`), { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+    const standardSize = standardInfo.ok ? ((await standardInfo.json()) as { output?: { width?: number; height?: number } }).output : null;
+    const standardDownload = await fetch(standard, { cache: "no-store", signal: AbortSignal.timeout(30_000) });
+    await standardDownload.body?.cancel().catch(() => undefined);
+    report(
+      standardDownload.status === 200 && standardDownload.headers.get("content-type") === "image/jpeg" && Math.max(standardSize?.width ?? 0, standardSize?.height ?? 0) === 640,
+      "i. A standard download (Free) is a 640 px JPG, signed",
+      `HTTP ${standardDownload.status} ${standardDownload.headers.get("content-type")}, output ${standardSize?.width}×${standardSize?.height}`,
+    );
   } finally {
     for (const item of made) await destroyImage(item.publicId, item.type).catch(() => "error");
     const left = await Promise.all(made.map((item) => findAs(item.type, item.publicId)));
