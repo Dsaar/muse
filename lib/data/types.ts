@@ -3,6 +3,8 @@
  * plain objects from Postgres (lib/data/studio.ts), so components never see rows.
  */
 
+import type { PlanName } from "@/lib/plans";
+
 /** One image at one size. With Cloudinary, src is a URL the server signed. */
 export type ImageRef = { src: string; width: number; height: number; alt: string };
 
@@ -87,7 +89,7 @@ export type Chat = ChatSummary & {
   messages: Message[];
 };
 
-export type Usage = { plan: "free" | "pro"; used: number; limit: number; maxVariations: number };
+export type Usage = { plan: PlanName; used: number; limit: number; maxVariations: number };
 
 /** The narrow answer the studio polls for while a message is in flight. */
 export type MessageStatus = { id: string; generations: Array<{ id: string; status: GenerationStatus }> };

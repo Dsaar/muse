@@ -1,7 +1,8 @@
 /**
  * What a user may do this period. Today it only knows the period itself; the
  * billing plan adds Clerk's has() here, and this stays the only file that knows
- * plan keys (AGENTS.md: Plans).
+ * Clerk's plan keys (AGENTS.md: Plans): `free` and `pro` for a person, `org:team`
+ * for a team. Their numbers come from the catalog in lib/plans.ts.
  */
 
 /**

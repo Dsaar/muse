@@ -1,14 +1,71 @@
 /**
- * The numbers behind each plan and each action, from AGENTS.md (Cost safety).
+ * The plan catalog: every fact about each plan, in one place (plan 11).
+ * The credit counter, the pricing page and, later, billing all read it.
  * Only lib/entitlements.ts (added with billing) maps Clerk's plan keys onto these.
  */
 
-export const planLimits = {
-  free: { monthlyGenerations: 10, maxVariations: 2 },
-  pro: { monthlyGenerations: 200, maxVariations: 4 },
-} as const;
+/** Clerk Billing feature slugs. Each paid plan gets all three. */
+export type PlanFeature = "four_variations" | "hd_download" | "full_history";
 
-export type PlanName = keyof typeof planLimits;
+export type Plan = {
+  key: "free" | "pro" | "team";
+  name: string;
+  /** US dollars a month. */
+  priceUsd: number;
+  /** Who subscribes in Clerk Billing: a person, or a team (an organization plan, `org:team`). */
+  payer: "user" | "organization";
+  /** Per workspace and UTC calendar month. A team's members share its pool. */
+  monthlyGenerations: number;
+  maxVariations: number;
+  /** People who share the workspace. Clerk caps a team at 5 seats (plan 09). */
+  seats: number;
+  features: readonly PlanFeature[];
+  /** The one sentence under the price on the pricing page. */
+  blurb: string;
+};
+
+const paidFeatures = ["four_variations", "hd_download", "full_history"] as const satisfies readonly PlanFeature[];
+
+export const plans = {
+  free: {
+    key: "free",
+    name: "Free",
+    priceUsd: 0,
+    payer: "user",
+    monthlyGenerations: 10,
+    maxVariations: 2,
+    seats: 1,
+    features: [],
+    blurb: "Try AdMuse and create stunning ads.",
+  },
+  pro: {
+    key: "pro",
+    name: "Pro",
+    priceUsd: 19,
+    payer: "user",
+    monthlyGenerations: 200,
+    maxVariations: 4,
+    seats: 1,
+    features: paidFeatures,
+    blurb: "Unlock the full power of AdMuse for creators and businesses.",
+  },
+  team: {
+    key: "team",
+    name: "Team",
+    priceUsd: 49,
+    payer: "organization",
+    monthlyGenerations: 600,
+    maxVariations: 4,
+    seats: 5,
+    features: paidFeatures,
+    blurb: "One shared pool for up to 5 people who make ads together.",
+  },
+} as const satisfies { [K in Plan["key"]]: Plan & { key: K } };
+
+export type PlanName = keyof typeof plans;
+
+/** The order plans are shown in. */
+export const planOrder: readonly PlanName[] = ["free", "pro", "team"];
 
 /** Every prompt makes this many variations, until billing turns on Pro's 4 (plan 06). */
 export const GENERATE_VARIATIONS = 2;

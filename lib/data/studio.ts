@@ -15,7 +15,7 @@
 import { io } from "next/cache";
 import { db } from "@/prisma/db";
 import { periodStart } from "@/lib/entitlements";
-import { planLimits } from "@/lib/plans";
+import { plans } from "@/lib/plans";
 import { downloadName } from "@/lib/actions/presentation";
 import { lineageIn, versionLabel } from "@/lib/studio/versions";
 import { assetImages, downloadUrl, formatViews } from "./images";
@@ -238,7 +238,7 @@ export async function getUsage(workspaceId: string): Promise<Usage> {
   return {
     plan,
     used: row?.used ?? 0,
-    limit: planLimits[plan].monthlyGenerations + (row?.granted ?? 0),
-    maxVariations: planLimits[plan].maxVariations,
+    limit: plans[plan].monthlyGenerations + (row?.granted ?? 0),
+    maxVariations: plans[plan].maxVariations,
   };
 }
