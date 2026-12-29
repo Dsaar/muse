@@ -32,7 +32,7 @@ export function BillingStates() {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        <Label>Plan pill: the number always, the plan from 768 px, LEFT from 1280 px</Label>
+        <Label>Plan pill: the number below 1280 px, in full from there</Label>
         <div className="flex flex-wrap items-center gap-4">
           <PlanPill planName="Free" left={7} href="/pricing" />
           <PlanPill planName="Free" left={0} href="/pricing" />

@@ -16,12 +16,13 @@ function look(featured: boolean) {
 const arrowIf = (featured: boolean) => (featured ? ArrowRight : undefined);
 
 /**
- * A button that can't act here, with why in its own label. It stays focusable
- * (aria-disabled, not disabled) so a screen reader finds it.
+ * A button that can't act here, with why in its own label. Always the outline: yellow is
+ * only for the main action (AGENTS.md: Brand). It stays focusable (aria-disabled, not
+ * disabled) so a screen reader finds it.
  */
-function Unavailable({ children, featured, noteId }: { children: React.ReactNode; featured: boolean; noteId: string }) {
+function Unavailable({ children, noteId }: { children: React.ReactNode; featured?: boolean; noteId: string }) {
   return (
-    <Button {...look(featured)} aria-disabled aria-describedby={noteId}>
+    <Button {...look(false)} aria-disabled aria-describedby={noteId}>
       {children}
     </Button>
   );

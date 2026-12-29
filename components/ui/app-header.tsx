@@ -35,9 +35,11 @@ export type PlanPillProps = {
 };
 
 /**
- * The open workspace's plan and generations left (plan 12): FREE · 7 LEFT. The number
- * always shows, the plan from 768 px and the word LEFT from 1280 px, where the team
- * switcher has moved to the sidebar (plan 09). Screen readers hear the whole sentence.
+ * The open workspace's plan and generations left (plan 12): FREE · 7 LEFT. Below 1280 px
+ * the header also holds the team switcher (plan 09) and only the number fits (a team
+ * without a plan shows 0); from 1280 px the switcher has moved to the sidebar and the pill
+ * reads in full, TEAM · NO PLAN for a team without one. Screen readers hear the whole
+ * sentence, and pointers get it as a tooltip, at every width.
  */
 export function PlanPill({ planName, left, href, className }: PlanPillProps) {
   const spoken = left === null ? `${planName}, no plan yet` : `${planName} plan, ${left} ${left === 1 ? "generation" : "generations"} left this month`;
@@ -46,23 +48,36 @@ export function PlanPill({ planName, left, href, className }: PlanPillProps) {
     href && "focus-ring transition hover:bg-mint",
     className,
   );
+  const tooltip = left === null ? `${planName}: no plan yet` : `${planName}: ${left} left this month`;
   const content = (
     <>
       <Zap aria-hidden className="size-5 text-teal" fill="currentColor" strokeWidth={1.5} />
       <span aria-hidden className="flex items-center gap-2">
-        <span className="max-md:hidden">{planName} ·</span>
-        {left === null ? <span>No plan</span> : <span>{left}</span>}
-        {left === null ? null : <span className="max-xl:hidden">left</span>}
+        <span className="max-xl:hidden">{planName} ·</span>
+        {left === null ? (
+          <>
+            {/* A team without a plan: 0 below 1280 px, where the header is full, and the words from there. */}
+            <span className="xl:hidden">0</span>
+            <span className="max-xl:hidden">No plan</span>
+          </>
+        ) : (
+          <>
+            <span>{left}</span>
+            <span className="max-xl:hidden">left</span>
+          </>
+        )}
       </span>
       <span className="sr-only">{spoken}</span>
     </>
   );
   return href ? (
-    <Link href={href} className={classes}>
+    <Link href={href} className={classes} title={tooltip}>
       {content}
     </Link>
   ) : (
-    <span className={classes}>{content}</span>
+    <span className={classes} title={tooltip}>
+      {content}
+    </span>
   );
 }
 
@@ -131,7 +146,7 @@ export function AppHeader({ active, plan, upgrade, account, unreadNotifications,
         </TopNavLink>
       </nav>
 
-      <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end lg:gap-4 xl:gap-8">
+      <div className="ml-auto flex items-center gap-2 md:ml-0 md:justify-self-end lg:gap-4 xl:gap-5 2xl:gap-8">
         {plan ? <PlanPill {...plan} /> : null}
         {upgrade ? <div className="max-xl:hidden">{upgrade}</div> : null}
         <NotificationButton unread={unreadNotifications} />

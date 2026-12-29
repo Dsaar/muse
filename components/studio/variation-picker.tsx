@@ -24,7 +24,7 @@ type VariationPickerProps = {
  */
 export function VariationPicker({ value, onChange, max, left, compact = false, className }: VariationPickerProps) {
   const upTo = Math.min(max, left >= DEFAULT_VARIATIONS ? left : max);
-  const why = max < plans.pro.maxVariations ? `${plans.pro.maxVariations} variations come with ${plans.pro.name}` : left < max ? `${left} generations left` : undefined;
+  const why = max === 0 ? undefined : max < plans.pro.maxVariations ? `${plans.pro.maxVariations} variations come with ${plans.pro.name}` : left < max ? `${left} generations left` : undefined;
   const options = variationChoices.map((count) => ({ value: String(count), label: String(count), disabled: count !== DEFAULT_VARIATIONS && count > upTo }));
   return (
     <span className={cn("flex flex-wrap items-center gap-x-3 gap-y-2", className)}>
@@ -32,7 +32,8 @@ export function VariationPicker({ value, onChange, max, left, compact = false, c
       <span title={why}>
         <ChoiceChips label={why ? `Variations. ${why}.` : "Variations"} options={options} value={String(value)} onValueChange={(next) => onChange(Number(next))} fit={compact} className={compact ? "gap-2" : undefined} />
       </span>
-      {max < plans.pro.maxVariations ? (
+      {/* The Pro hint is for Free; a team without a plan is told to subscribe instead. */}
+      {max > 0 && max < plans.pro.maxVariations ? (
         <Tag tone="mint" size="sm">
           {plans.pro.name}
         </Tag>
