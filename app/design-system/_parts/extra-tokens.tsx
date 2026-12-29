@@ -52,6 +52,11 @@ export function ExtraTokens() {
           <p className="font-mono text-lede text-ink-muted">Lede 21, mono</p>
         </div>
         <div className="flex flex-col gap-3">
+          <p className="text-sm font-semibold">Pricing page (plan 11)</p>
+          <p className="text-plan">Plan 19, card copy and its buttons</p>
+          <p className="text-sm text-ink-muted">Breakpoint wide, 1440 px: the intro beside three cards</p>
+        </div>
+        <div className="flex flex-col gap-3">
           <p className="text-sm font-semibold">Radii and glow</p>
           <ul className="flex flex-wrap items-end gap-4">
             {radii.map((radius) => (

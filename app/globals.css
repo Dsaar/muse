@@ -82,6 +82,12 @@
   /* Sign in and sign up subtitles and the photo card, in mono; the auth buttons, in Inter. */
   --text-lede: 21px;
   --text-lede--line-height: 1.35;
+  /* Pricing card copy and its buttons (plan 11). The design's 21 px, narrowed for three cards. */
+  --text-plan: 19px;
+  --text-plan--line-height: 1.4;
+
+  /* The design width. The pricing page's side by side layout starts here, because three cards beside the intro don't fit narrower (plan 11). */
+  --breakpoint-wide: 90rem;
 
   /* Radii (rounded-full stays Tailwind's built-in pill) */
   --radius-*: initial;
