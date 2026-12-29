@@ -20,6 +20,10 @@ const clerkPlanSchema = z.looseObject({
   fee: z.object({ amount: z.number() }),
   is_recurring: z.boolean(),
   features: z.array(z.looseObject({ slug: z.string() })).nullable(),
+  /** Seat pricing on an organization plan: the last tier's end is its seat limit. */
+  unit_prices: z
+    .array(z.looseObject({ name: z.string(), tiers: z.array(z.looseObject({ ends_after_block: z.number().nullable() })) }))
+    .nullish(),
 });
 
 export type ClerkPlan = z.infer<typeof clerkPlanSchema>;
