@@ -15,3 +15,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 09 | [Teams (Clerk Organizations): create, invite, accept, switch Personal and teams, shared team chats with each sender shown](09-teams.md) | done |
 | 10 | [Headline, resize and download: a signed headline overlay, 4:5 smart crop, a 16:9 generative fill made once per image, named JPG downloads](10-headline-resize-download.md) | done |
 | 11 | [Pricing page: Free, Pro and Team from one plan catalog, no payments yet](11-pricing.md) | done |
+| 12 | [Billing (Clerk Billing): Pro for a person, Team for a team, charged on queue, refunded on failure, never twice or over the limit](12-billing.md) | approved |
