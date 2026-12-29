@@ -1,6 +1,6 @@
 # 12 · Billing: Pro for a person, Team for a team, generations that are charged, refunded and never overspent
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -147,7 +147,7 @@ Defaults picked (say if any should change):
 - [x] 8. **Studio UI.** The pill becomes `PlanPill { plan, left }`: number always, plan name from `md`, the word LEFT from `xl` (the header is full, per AGENTS.md). Upgrade sits beside it from `md` when `canBuy` is set, and below `md` the pill itself links to `/pricing`. Variation chips go in the new chat panel and on the composer's Generate line, disabled above `maxVariations` or above what's left. A composer note shows at 0 left or with no plan in a team. (check: screenshots at 390, 768, 1024 and 1440 px with no overflow)
 - [x] 9. **Pricing page.** Paid buttons are live. Signed out goes to sign up. On Free, Pro opens checkout. On your current plan, the button is "Current plan", disabled. On Team: in Personal it's Create a team, as an admin of a team with no plan it opens checkout, and as a member it's "Ask a team admin to subscribe". Notes become "Cancel anytime." and "Billed to the team." (check: screenshots at 390 and 1440 px, signed out, Free, Pro, team admin and team member)
 - [x] 10. **Design system.** A Billing panel with every pill state, the Upgrade button, the composer notes and the too old chat note. (check: `/design-system` renders at 390 and 1440 px)
-- [ ] 11. **End to end in the browser** (Playwright, test users, Clerk's test card). A Free user sees `FREE · 10 LEFT` and only 2 variations. Upgrade opens the drawer, they pay with 4242, and the pill shows `PRO · 200 LEFT`. They make 4 variations: `PRO · 196`, 4 charge entries. They create a team: `TEAM · NO PLAN` and Generate refused, with an invite still sendable. As admin they subscribe to Team: `TEAM · 600`. One prompt with 2 variations: `TEAM · 598`, and Personal still at 196. (check: screenshots, ledger rows, `audit:credits` ✅. 6 real generations)
+- [x] 11. **End to end in the browser** (Playwright, test users, Clerk's test card). A Free user sees `FREE · 10 LEFT` and only 2 variations. Upgrade opens the drawer, they pay with 4242, and the pill shows `PRO · 200 LEFT`. They make 4 variations: `PRO · 196`, 4 charge entries. They create a team: `TEAM · NO PLAN` and Generate refused, with an invite still sendable. As admin they subscribe to Team: `TEAM · 600`. One prompt with 2 variations: `TEAM · 598`, and Personal still at 196. (check: screenshots, ledger rows, `audit:credits` ✅. 6 real generations)
 - [x] 12. **Docs.** Update `docs/data-model.md` (billing is live, the charge statement, entitlements and Usage view fields, `historyCutoff`), and propose the AGENTS.md lines. (check: read through)
 
 ## Files
@@ -188,8 +188,18 @@ Defaults picked (say if any should change):
 
 ## Result
 
-_Filled at close-out._
+Shipped as planned, with no migration (the `Usage` and `CreditEntry` tables from plan 04 already had every constraint the money needs). Spent **6 real generations**, the budget: one Pro prompt with 4 variations and one Team prompt with 2. All succeeded, so there were no refunds. Checkout used Clerk's development gateway ("Pay with test card"), so no money moved.
+
+- **End to end, as the Dev test user.** Free with 1 left: Generate blocked with the note. Upgrade to Pro → Clerk's drawer → test card → the header read `PRO · 191 LEFT` without a manual reload. 4 variations → 4 charge entries, used 9 → 13. Start a team (Clerk's Create organization, back to `/pricing`) → `TEAM · NO PLAN`, Generate blocked, Subscribe for the admin, and an invitation still went through (then revoked). Subscribe this team → `TEAM · 600`. 2 variations → the team used 2 and Personal stayed at 13. `audit:credits` was clean after.
+- **Checks.** `check:credits` 13/13 on the database: double click, 5 at once over the limit, 5 failures of one job, retry, fill twice, a team without a plan, an old chat, a refund in the month that paid. `check:billing` now also checks Team's seat limit and fails on any plan in Clerk the catalog doesn't know. `check:effects` proves the 640 px download. `check:jobs`, `check:edits` and `check:teams` still pass. No overflow at 1440, 1280, 1024, 768 and 390 px for Free, Pro, a team without a plan and a paid team, on `/studio` and `/pricing`.
+- **How it differed from the plan, and why.**
+  - Clerk's plans were made in the Dashboard: the Clerk MCP needed a new sign-in, and the Backend API can't create plans (405). `check:billing` caught Pro made twice in the Organization tab and Team at $81, which is why it now also fails on unknown plans.
+  - The pill can't hold the plan name below 1280 px: in a team the switcher shares the header, and `TEAM · 598` overflowed at 768 and 1024. Below 1280 it's the number (a team without a plan shows 0), with the full sentence for screen readers and as a tooltip; from 1280 it reads in full. Upgrade sits beside it from 1280; below, the pill links to `/pricing`.
+  - Lucide icons can't be passed from a server component to a client component, so the billing buttons take plain `bolt` and `arrow` props.
+  - "Current plan" and the other unavailable pricing buttons are always the outline: yellow is only for the main action.
+  - The audit found 2 seeded jobs failed on 28 Dec before refunds existed; with the user's approval they were refunded through `refundJob`.
+- **One prompt that would have produced this:** "Connect Clerk Billing: Pro for a person, Team for a team admin, made from lib/plans.ts and proven by a check that fails on any plan Clerk has that the catalog doesn't. Read the open workspace's plan with has() on every request. Charge each job with one conditional statement in the transaction that queues it and refund in the transaction that fails it, prove races on the database, keep the pill to a number below 1280 px, and pass only plain props to client buttons."
 
 ## What we learned
 
-_Filled at close-out._
+A limit is only safe when the check and the spend are the same statement: `INSERT … SELECT … WHERE cost <= limit ON CONFLICT DO UPDATE … WHERE used + cost <= limit` lets Postgres's row lock line up any number of presses, and the ledger's unique (job, reason) makes a second charge or refund impossible rather than unlikely. The plan itself is better read than stored: `has()` from the session token is a server check with no network call, so nothing in our database can disagree with Clerk. And configuration made by hand needs a check as strict as code, including "nothing extra", because a plan in the wrong tab is a product someone can buy.
