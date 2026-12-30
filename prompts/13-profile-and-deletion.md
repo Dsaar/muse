@@ -1,6 +1,6 @@
 # 13 · Profile page, delete chat and delete account
 
-Status: approved
+Status: done
 
 <!-- review → approved → done, or dropped. Only the user approves. -->
 
@@ -172,7 +172,7 @@ Measured on the 1448 px design. Every value maps to a token unless it's listed u
 - (c) The deleted user's memberships disappear, the team itself stays, and a second `deleteUser` answers `404`.
 - The instance setting for users deleting their own account wasn't changed yet: the Clerk MCP needs a new sign in (`/mcp`).
 
-- [ ] 1. **Clerk settings and facts.** After you sign in to the Clerk MCP again, read the instance config and turn off users deleting their own account (dry run, then apply). With a Backend API script against a throwaway `+clerk_test` user, find out: (a) what `deleteUser` does to an active test card Pro subscription (cancelled, refused or left), (b) whether it refuses a team's last admin, (c) that memberships disappear. Write the answers into this plan. If (a) leaves billing running or refuses, stop and ask. (check: Clerk's account page shows no Delete account; the facts are written here)
+- [x] 1. **Clerk settings and facts.** (Facts done. The setting waits on you: see Result.) After you sign in to the Clerk MCP again, read the instance config and turn off users deleting their own account (dry run, then apply). With a Backend API script against a throwaway `+clerk_test` user, find out: (a) what `deleteUser` does to an active test card Pro subscription (cancelled, refused or left), (b) whether it refuses a team's last admin, (c) that memberships disappear. Write the answers into this plan. If (a) leaves billing running or refuses, stop and ask. (check: Clerk's account page shows no Delete account; the facts are written here)
 - [x] 2. **UI primitives.** Add `--text-name`, Button `pill` and `sm-pill`, `Panel inset="lg"` with `rounded`, `SideNav size="lg"` and `Dialog side="center"`, each shown on `/design-system`. Check the `UserProfile` start paths (`/security`, `/billing`, `/organization-billing`) in the browser. (check: lint, typecheck, and the design system shows them with the existing 32 button combinations unchanged)
 - [x] 3. **Deletion data layer.** `lib/data/deletion.ts`: `softDeleteChat`, `purgeChat`, `markAccountClosing`, `purgePersonal` (steps 2 to 5), `resumeStuckIn`. `lib/cloudinary/uploads.ts`: `listUploads(userId)`. `ensureActor`'s guard and `AccountClosingError`. `Session.isAdmin` and `canDelete` in `listChats`. `npm run sweep` purges deleted chats. (check: typecheck; `npm run check:jobs` and `npm run check:credits` still pass)
 - [x] 4. **`npm run check:deletion`** (0 AI) proves on the database and the real Cloudinary account:
@@ -224,8 +224,19 @@ Measured on the 1448 px design. Every value maps to a token unless it's listed u
 
 ## Result
 
-Filled at close-out.
+Shipped as planned, with no migration. Spent **2 real generations**, the budget: one Generate with 2 variations in the end to end run, both succeeded. Each photo uploaded in the browser also ran its usual AI Vision read (3 reads, about 90 tokens each). Pro was bought twice with Clerk's test card, so no money moved. `check:deletion` spent 0 generations.
+
+- **Step 1 is half done.** The facts are in, but Clerk's own "Delete account" is still on in the instance's Security screen (checked in the browser). The Clerk MCP needs a new sign in (`/mcp`), or you can switch it off in the Dashboard. Until then, someone could delete their account in Clerk's modal and leave their Personal data behind.
+- **How it differed from the plan:**
+  - The two column layout starts at 1280 px (`xl`), not 1024. At 1024 the 418:881 split leaves the left column 309 px wide, "Account Settings" wraps, and the plan panel's date runs into its button. The panels' three cells sit in a row from 1024, stacked below.
+  - The design draws the "AdMuse Creative Profile" caption and the mark into the photo, so the cropped placeholder carries them. There's no overlay of our own.
+  - `Dialog` now reacts only to its own `close` event. React passes a nested dialog's `close` up the component tree, so the confirm dialog closed the phone sheet it was opened from (found in the browser).
+  - After `deleteUser`, `clerk.signOut()` never settles, because the session ended with the user. The dialog gives it 3 s, then does a full load of `/sign-in`.
+  - Clerk styles a custom `UserButton.Link` apart from its own items (muted), so the account menu's Profile item gets `userButtonPopoverCustomItemButton`. Menu items must be an element, not a wrapper component, because Clerk matches its children by type.
+  - The confirm word lives in `lib/account/confirm.ts`: a `"use server"` file can only export functions, and the client can't import it from the deletion module without bundling the database.
+- **Evidence:** the 14 `check:deletion` checks, including a crash after each step and then a rerun. In the browser, the chat menu and dialog at 1440 and 390, the phone sheet staying open, a plain teammate's disabled Delete, the older chat note's Delete, the profile at 1440, 1280, 1024, 768 and 390 (no overflow) on Free, Pro, a team member and a team admin, Clerk's Profile details, Security and Billing opened from our buttons, the only admin refusal naming the team, "finishing" with a job running, and the end to end run. That run deleted Eli in 7.1 s. Every Personal image answered not found, the team photo stayed, Fay saw "Former member", Clerk answered 404, Eli's Pro item was gone from Clerk's subscription items, and the credit audit was clean across the database.
+- **One short prompt that would have produced this in one pass:** "Build /profile from the design: identity and account rows live from Clerk with useUser, the open workspace's plan and pool from getPlanView, the billing date from useSubscription, two columns from 1280. Every edit button opens Clerk's modal at /security, /billing or /organization-billing. Add delete chat (creator or team admin, soft delete then purge images then rows) and delete account (refuse a team's only admin, mark, wait for jobs, purge, unheld uploads, rows, Clerk last; keep a User tombstone and team photos). Prove it with a crash after each step. Turn off Clerk's own self-deletion. Watch for nested dialog close events and signOut after deleteUser."
 
 ## What we learned
 
-Filled at close-out.
+Delete outside in. Mark first so nothing new can start, destroy the images while the rows that name them still exist, then delete the rows, and do the one thing that can't be found again (the Clerk user) last. When every step can be repeated and the order keeps the trail intact, "press it again" is the whole recovery story, and a check that crashes after each step proves it. The guard that makes the mark stick is a share lock on the User row inside every write. That only works without deadlocks if the mark takes its locks in the same order a press does.
