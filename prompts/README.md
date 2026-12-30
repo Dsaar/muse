@@ -16,3 +16,4 @@ One line per plan. The agent adds a line when it writes a plan and updates the s
 | 10 | [Headline, resize and download: a signed headline overlay, 4:5 smart crop, a 16:9 generative fill made once per image, named JPG downloads](10-headline-resize-download.md) | done |
 | 11 | [Pricing page: Free, Pro and Team from one plan catalog, no payments yet](11-pricing.md) | done |
 | 12 | [Billing (Clerk Billing): Pro for a person, Team for a team, charged on queue, refunded on failure, never twice or over the limit](12-billing.md) | done |
+| 13 | [Profile page, delete chat and delete account (Personal images and data first, Clerk last, retryable; team chats stay; a team's only admin is refused)](13-profile-and-deletion.md) | approved |
