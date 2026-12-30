@@ -165,8 +165,15 @@ Measured on the 1448 px design. Every value maps to a token unless it's listed u
 
 ## Steps
 
+**Step 1 findings (30 Dec 2026, Backend API on throwaway `+clerk_test` users, 0 spent):**
+
+- (a) A user with an active Pro subscription (bought with the test card through our `/pricing` checkout) is deleted with `200`. Afterwards their subscription item is gone from `GET /v1/billing/subscription_items`, while the instance's three other active paid items are still listed, so the subscription ends with the user. No separate cancel is needed. (`billing.cancelSubscriptionItem` exists if that ever changes.)
+- (b) Clerk **allows** deleting a team's last admin. The team is left with no admin, so our only admin check is the only guard.
+- (c) The deleted user's memberships disappear, the team itself stays, and a second `deleteUser` answers `404`.
+- The instance setting for users deleting their own account wasn't changed yet: the Clerk MCP needs a new sign in (`/mcp`).
+
 - [ ] 1. **Clerk settings and facts.** After you sign in to the Clerk MCP again, read the instance config and turn off users deleting their own account (dry run, then apply). With a Backend API script against a throwaway `+clerk_test` user, find out: (a) what `deleteUser` does to an active test card Pro subscription (cancelled, refused or left), (b) whether it refuses a team's last admin, (c) that memberships disappear. Write the answers into this plan. If (a) leaves billing running or refuses, stop and ask. (check: Clerk's account page shows no Delete account; the facts are written here)
-- [ ] 2. **UI primitives.** Add `--text-name`, Button `pill` and `sm-pill`, `Panel inset="lg"` with `rounded`, `SideNav size="lg"` and `Dialog side="center"`, each shown on `/design-system`. Check the `UserProfile` start paths (`/security`, `/billing`, `/organization-billing`) in the browser. (check: lint, typecheck, and the design system shows them with the existing 32 button combinations unchanged)
+- [x] 2. **UI primitives.** Add `--text-name`, Button `pill` and `sm-pill`, `Panel inset="lg"` with `rounded`, `SideNav size="lg"` and `Dialog side="center"`, each shown on `/design-system`. Check the `UserProfile` start paths (`/security`, `/billing`, `/organization-billing`) in the browser. (check: lint, typecheck, and the design system shows them with the existing 32 button combinations unchanged)
 - [ ] 3. **Deletion data layer.** `lib/data/deletion.ts`: `softDeleteChat`, `purgeChat`, `markAccountClosing`, `purgePersonal` (steps 2 to 5), `resumeStuckIn`. `lib/cloudinary/uploads.ts`: `listUploads(userId)`. `ensureActor`'s guard and `AccountClosingError`. `Session.isAdmin` and `canDelete` in `listChats`. `npm run sweep` purges deleted chats. (check: typecheck; `npm run check:jobs` and `npm run check:credits` still pass)
 - [ ] 4. **`npm run check:deletion`** (0 AI) proves on the database and the real Cloudinary account:
    - Chats: another workspace's chat is `not_found`. A teammate who neither started the chat nor is an admin gets `not_allowed`, while the creator and an admin succeed. A repeat is harmless. A press racing the delete either queues first or gets `not_found`. Purging waits while a job runs. After the purge, every image is gone (a signed URL is 404) and its rows are gone. Ledger rows remain with `generationId` null, and `audit:credits` is clean.

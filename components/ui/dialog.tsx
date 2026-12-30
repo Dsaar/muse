@@ -8,6 +8,8 @@ import { IconButton } from "./icon-button";
 const sides = {
   /** A sheet from the left edge, full height. */
   left: "mr-auto h-dvh max-h-none w-[min(22rem,88vw)] border-r border-line backdrop:bg-ink/40",
+  /** A centred box, for a confirmation like Delete chat (plan 13). */
+  center: "m-auto max-h-[90dvh] w-[min(32rem,92vw)] rounded-2xl border border-line backdrop:bg-ink/40",
 };
 
 type DialogProps = {
@@ -42,7 +44,7 @@ export function Dialog({ open, onClose, title, side = "left", className, childre
       }}
       className={cn("m-0 bg-paper p-0 text-ink shadow-panel", sides[side], className)}
     >
-      <div className="flex h-full flex-col gap-4 p-4">
+      <div className={cn("flex h-full flex-col gap-4", side === "center" ? "p-5 md:p-6" : "p-4")}>
         <div className="flex items-center justify-between gap-3">
           <h2 id={titleId} className="font-mono text-nav uppercase text-ink-muted">
             {title}

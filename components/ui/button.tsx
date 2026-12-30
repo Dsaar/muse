@@ -4,7 +4,7 @@ import type { ComponentProps } from "react";
 import { cn } from "./cn";
 
 export type ButtonVariant = "primary" | "action" | "secondary" | "outline" | "ghost";
-export type ButtonSize = "sm" | "md" | "snug" | "lg" | "xl";
+export type ButtonSize = "sm" | "md" | "snug" | "lg" | "xl" | "pill" | "sm-pill";
 
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-ink text-cream hover:bg-ink-muted",
@@ -29,6 +29,10 @@ const sizes: Record<ButtonSize, string> = {
   lg: cn("h-12 gap-3 px-6 text-label", label),
   /** The pricing cards' buttons: tall, sentence case, in Inter (plan 11). */
   xl: "h-14.5 gap-3 px-8 font-sans text-plan font-semibold normal-case",
+  /** The profile page's sentence case buttons, like Edit Profile and Manage Plan (plan 13). */
+  pill: "h-12 gap-3 px-6 font-display text-lede font-medium normal-case",
+  /** The smaller sentence case button inside a row, like Change (plan 13). */
+  "sm-pill": "h-9 gap-2 px-5 font-display text-body font-medium normal-case",
 };
 
 export type ButtonAlign = "center" | "start";

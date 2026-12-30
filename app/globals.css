@@ -86,6 +86,10 @@
   --text-plan: 19px;
   --text-plan--line-height: 1.4;
 
+  /* The profile name and the profile page's panel titles (plan 13), between h2 and h1. */
+  --text-name: 34px;
+  --text-name--line-height: 1.1;
+
   /* The design width. The pricing page's side by side layout starts here, because three cards beside the intro don't fit narrower (plan 11). */
   --breakpoint-wide: 90rem;
 
