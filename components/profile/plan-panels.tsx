@@ -55,9 +55,10 @@ export function PlanPanel({ view, isTeam, isAdmin }: WorkspaceView) {
           <CalendarDays aria-hidden className="size-10 shrink-0" strokeWidth={1.5} />
           <div className="flex flex-col gap-1">
             <p className="text-body">Next billing date</p>
-            <p className="whitespace-nowrap font-display text-h2 font-bold">
+            {/* A div, not a p: while it loads, BillingDate shows a skeleton block. */}
+            <div className="whitespace-nowrap font-display text-h2 font-bold">
               <BillingDate paid={paid} isTeam={isTeam} />
-            </p>
+            </div>
           </div>
         </div>
         <Rule />
