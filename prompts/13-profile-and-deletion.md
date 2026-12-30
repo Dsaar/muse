@@ -184,8 +184,8 @@ Measured on the 1448 px design. Every value maps to a token unless it's listed u
 - [x] 6. **Delete chat UI.** The ⋯ menu, the confirm dialog, leaving a deleted open chat for `/studio`, and Delete on the older chat note. (check: in the browser, a Personal chat deleted from the sidebar and from the phone sheet; a teammate sees no Delete on another's chat)
 - [x] 7. **The profile page.** `app/profile/{layout,page,error}.tsx`, `components/profile/*`, the cropped photo, the Profile item in the account menu. (check: screenshots at 1440 and 390 compared with the design, no overflow at 768 and 1024, in Personal on Free and Pro, and in a team with and without a plan)
 - [x] 8. **Delete account UI.** The panel and the dialog with every answer state. (check: in the browser, the sole admin refusal names the team; the finishing message appears while a job runs)
-- [ ] 9. **End to end** (2 generations). A fresh `+clerk_test` user: upload, Generate 2, a team chat with a teammate, Pro with the test card. Delete one chat, then delete the account. Confirm the Clerk user is gone, every Personal image is 404 in Cloudinary, the team chat shows "Former member" to the teammate, and `audit:credits` is clean. (check: evidence listed under Verification)
-- [ ] 10. **Docs.** `docs/data-model.md`: the account deletion rule (in app, Clerk last, the guard, the tombstone), the chat purge deleting the `ProductRead`, and the webhook line removed. (check: read through)
+- [x] 9. **End to end** (2 generations). A fresh `+clerk_test` user: upload, Generate 2, a team chat with a teammate, Pro with the test card. Delete one chat, then delete the account. Confirm the Clerk user is gone, every Personal image is 404 in Cloudinary, the team chat shows "Former member" to the teammate, and `audit:credits` is clean. (check: evidence listed under Verification)
+- [x] 10. **Docs.** `docs/data-model.md`: the account deletion rule (in app, Clerk last, the guard, the tombstone), the chat purge deleting the `ProductRead`, and the webhook line removed. (check: read through)
 
 ## Files
 

@@ -1,6 +1,6 @@
 # AdMuse data model
 
-Status: built (design session and plan 04, 23 Dec 2026; `ProductRead` and the saved prompt added by plan 07's migration `20261225T0551_art_direction`; plan 08's edits and versions and plan 10's headline, resize and download and plan 12's billing needed no change; `Workspace` and `workspaceId` on every chat table added by plan 09's migration `20261228T0545_teams`, approved with the user). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
+Status: built (design session and plan 04, 23 Dec 2026; `ProductRead` and the saved prompt added by plan 07's migration `20261225T0551_art_direction`; plan 08's edits and versions and plan 10's headline, resize and download, plan 12's billing and plan 13's chat and account deletion needed no change; `Workspace` and `workspaceId` on every chat table added by plan 09's migration `20261228T0545_teams`, approved with the user). The contract is `prisma/contract.prisma` and the first migration is `migrations/app/20261223T0622_init`. Two rules changed when the model met Postgres and Prisma 8, with the user's approval. They're marked **Changed in plan 04** below.
 
 Change this model only with the user, and with a migration (AGENTS.md).
 
@@ -43,7 +43,7 @@ erDiagram
   User {
     text id PK "Clerk user id"
     timestamptz createdAt
-    timestamptz deletedAt "set by user.deleted webhook"
+    timestamptz deletedAt "set when the person starts deleting their account"
   }
   Workspace {
     text id PK "Clerk user id (personal) or org id (team)"
@@ -132,7 +132,7 @@ erDiagram
 
 ### User
 
-- `id` text, primary key: the Clerk user id. `createdAt`. `deletedAt`, nullable, set by the `user.deleted` webhook.
+- `id` text, primary key: the Clerk user id. `createdAt`. `deletedAt`, nullable, set when the person starts deleting their account (plan 13). From then on `ensureActor` refuses every write by them (`AccountClosingError`), and uploads and product reads refuse too.
 - Inserted with the user's first write (insert, do nothing on conflict), wherever it happens, so a teammate's first prompt in a team chat inserts it too. Nothing else is copied from Clerk, so nothing can go stale.
 - **Changed in plan 09:** `User` is no longer the cascade root for chats. Every author link to it (`Chat`, `Message`, `Generation`, `Asset`, `CreditEntry`) is `NO ACTION`, so deleting a person can never delete a team's work. `ProductRead` still cascades, because a read belongs to its uploader.
 
@@ -219,7 +219,7 @@ What AI Vision saw in one uploaded photo, read once right after upload, before a
 - `product` text (2 to 60), `category` (enum `ProductCategory`, 18 values), `colors` text[] (1 to 4 when ready), `materials` text[] (0 to 3). They're checked by zod before they're stored and again when they're read back, and lower case, plain characters only. A check requires them when the read is `ready`.
 - `schemaVersion` int2 (the read prompt's version), `errorCode` (`vision_refused`, `vision_unavailable`, `invalid_read`, only when failed), `createdAt`, and `finishedAt` (set exactly when ready or failed).
 - No brand or label text is ever stored (decided in plan 07).
-- An upload that never becomes a chat keeps its read. A future chat purge should delete the read with the photo. Account deletion cascades through `userId`.
+- An upload that never becomes a chat keeps its read. A chat purge deletes the read with the photo (plan 13). Account deletion deletes the person's reads that no `Asset` holds, so the reads of photos in team chats stay with the team.
 
 ## Rules that span tables
 
@@ -232,8 +232,8 @@ What AI Vision saw in one uploaded photo, read once right after upload, before a
 - **Plan change.** The count stays and only the limit changes. A downgrade over the new limit blocks until the next period starts.
 - **Free history.** Without `full_history` (Free, or a team without a plan), the sidebar lists chats active in the last 30 days, a `lastActivityAt` filter with the cutoff from `lib/entitlements.ts`. **Changed in plan 12 (the user's choice):** an older chat of the workspace opens an upgrade note, not a 404, and presses, retries, polls and downloads in it are refused. Another workspace's chat is still a 404, because the age check runs after the workspace check. Nothing is deleted, and upgrading brings them back.
 - **Versions.** History may branch, because any image can be edited. A version number is the steps back through `parentId` to the original variation, computed when the chat loads, so two branches can both have a v3.
-- **Delete a chat.** Setting `deletedAt` makes the chat a 404 at once. Once it has no queued or running job, the sweeper first deletes its Cloudinary images [network]. Then it deletes the chat [transaction], which cascades to its messages, jobs and assets. The chat's `CreditEntry` rows stay, with `generationId` set to null, so the ledger and the audit are unaffected. No credits come back.
-- **Delete an account.** `POST /api/webhooks/clerk` checks the signature with `verifyWebhook` from `@clerk/nextjs` (no new dependency) and handles `user.deleted` by setting `User.deletedAt`. **Changed in plan 09:** the sweeper deletes the images of the user's Personal workspace, then deletes that `Workspace` row, which cascades through their own chats. The `User` row stays as a tombstone while their prompts remain in teams (shown as "Former member"), because author links are `NO ACTION`.
+- **Delete a chat (built in plan 13).** In a team, only the chat's creator or a team admin may (the user's choice). Setting `deletedAt` under the same chat lock a press takes makes the chat a 404 at once. Right after the response, or at the next `npm run sweep` while a job in it is still queued or running, `purgeChat` destroys its Cloudinary images [network]: every `Asset`, plus `generations/<id>` as `upload` for every job (a result that was never renamed) and as `authenticated` for a job without an `Asset`. Then it deletes the photo's `ProductRead` and the chat [transaction], which cascades to its messages, jobs and assets. The chat's `CreditEntry` rows stay, with `generationId` set to null, so the ledger and the audit are unaffected. No credits come back.
+- **Delete an account. Changed in plan 13 (approved with the user):** it starts in the app, with Clerk last, not from a `user.deleted` webhook, so a failed step can simply be pressed again (`lib/account/delete-account.ts`). The steps: refuse if the person is any team's only admin (asked of Clerk); mark (`User.deletedAt`, every Personal chat soft deleted; chats locked before the User row, as a press locks them) [transaction]; stop while Personal jobs are still running and start their recovery; purge each Personal chat as above [network, then transaction]; destroy photos in `uploads/<userId>/` that no `Asset` holds [network]; delete their unheld `ProductRead` rows and the Personal `Workspace`, which cascades to its `Usage` and `CreditEntry` [transaction]; check the admins again; delete the user in Clerk [network], which ends their subscription and memberships. The `User` row stays as a tombstone holding only the Clerk id and `deletedAt`, because their team messages, jobs, assets and ledger rows point at it with `NO ACTION`, and team chats show them as "Former member". Product photos they uploaded into team chats stay in their folder for the team. Clerk's own self-deletion must stay off, or a deletion would skip our cleanup.
 - **Delete a team (plan 09, not built).** The `organization.deleted` webhook sets `Workspace.deletedAt`. Until then a deleted team's chats can't be reached, because no session can name it. The sweeper deletes its images, then the `Workspace` row, which cascades to its chats, messages, jobs, assets, usage and ledger. The route is signed by Clerk, not by a session, so `check:auth` needs one listed exception for it.
 - **Audit** (`npm run audit:credits`). For each (`workspaceId`, `periodStart`), `used` must equal the sum of `delta` over `charge` and `refund` entries, and `granted` must equal the sum over `grant` and `adjustment` entries. Among jobs that still exist, each job with cost more than 0 has exactly one charge, and each failed one has exactly one refund.
 
@@ -280,7 +280,7 @@ The studio's view types are in `lib/data/types.ts`.
 - Version numbers are derived from the tree, so there is no column to keep in sync.
 - A request with too few credits left is refused whole, so the charge stays one conditional statement.
 - **A separate ledger** (revised after review). Using jobs as the ledger, counted per calendar month, was the weakest first decision: grants, support refunds, top-ups and billing period resets had nowhere to go, and chat deletion needed a nullable `messageId` just to keep the money history. `CreditEntry` and `periodStart` fix both.
-- Deleting a chat removes its content and keeps the ledger. Account deletion runs on Clerk's `user.deleted` webhook.
+- Deleting a chat removes its content and keeps the ledger. Account deletion starts in the app and deletes the Clerk user last, so every step can be retried (plan 13).
 - Free users' history older than 30 days is hidden, not deleted, so upgrading restores it.
 
 ## Weakest remaining decision
@@ -289,6 +289,6 @@ Free history is hidden, not deleted, so Free users' old images stay in Cloudinar
 
 ## Still to build
 
-- Configuration to approve with account deletion: `CLERK_WEBHOOK_SIGNING_SECRET` and the webhook endpoint in Clerk. With billing: the 30 day Free history window in `lib/plans.ts`.
+- A `user.deleted` webhook as a backstop, for users deleted in the Clerk Dashboard, which would otherwise leave their Personal data behind (plan 13 left it out).
 - Plan 04 confirmed the SQL: every check, partial index and composite foreign key is there, `CreditEntry.generationId` is `ON DELETE SET NULL`, every link to a user cascades, and links inside a chat are `NO ACTION`, so a chat's cascade deletes its whole tree in one statement.
 - Aligning periods with Clerk's subscription period, instead of the calendar month, is a later change to the one `periodStart` function, not a schema change.
