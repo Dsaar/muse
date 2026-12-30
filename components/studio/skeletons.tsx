@@ -2,7 +2,7 @@ import { cn } from "@/components/ui/cn";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { Panel } from "@/components/ui/panel";
 
-function Block({ className }: { className?: string }) {
+export function Block({ className }: { className?: string }) {
   return <div aria-hidden className={cn("rounded-lg bg-sand motion-safe:animate-pulse", className)} />;
 }
 

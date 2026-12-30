@@ -18,9 +18,6 @@ import { deleteClerkUser, soleAdminTeams } from "@/lib/clerk/account";
 import { deletePersonalRows, jobsInFlight, markAccountClosing, purgePersonalImages } from "@/lib/data/deletion";
 import { resumeStuckIn } from "@/lib/jobs/recover";
 
-/** The word the person types to confirm, so a stray click can't delete an account. */
-export const CONFIRM_WORD = "DELETE";
-
 export type DeleteAccountResult =
   | { kind: "deleted" }
   /** The only admin of these teams. Before step 1 nothing was touched; after, the Personal data is already gone. */

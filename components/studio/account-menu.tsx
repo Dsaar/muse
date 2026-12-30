@@ -1,7 +1,7 @@
 "use client";
 
 import { ClerkLoaded, ClerkLoading, UserButton } from "@clerk/nextjs";
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown, UserRound } from "lucide-react";
 import type { ComponentProps } from "react";
 import { useHydrated } from "./use-hydrated";
 
@@ -17,6 +17,9 @@ const popover: Elements = {
   userPreviewSecondaryIdentifier: "text-ink-muted",
   userButtonPopoverActionButton: "text-sm text-ink hover:bg-mint-soft",
   userButtonPopoverActionButtonIcon: "text-ink",
+  // Profile, our own item (plan 13): Clerk styles custom items apart, muted, so match its own.
+  userButtonPopoverCustomItemButton: "text-sm text-ink hover:bg-mint-soft",
+  userButtonPopoverActionItemButtonIcon: "text-ink",
   userButtonPopoverFooter: "bg-transparent bg-none",
 };
 
@@ -38,6 +41,19 @@ const sidebar: Elements = {
 };
 
 /**
+ * Clerk's own items, with Profile first: our page with the person's plan, usage and account
+ * (plan 13). An element, not a component: Clerk finds menu items by the type of its direct
+ * children, so a wrapper component would be ignored.
+ */
+const menuItems = (
+  <UserButton.MenuItems>
+    <UserButton.Link label="Profile" labelIcon={<UserRound aria-hidden className="size-4" strokeWidth={1.75} />} href="/profile" />
+    <UserButton.Action label="manageAccount" />
+    <UserButton.Action label="signOut" />
+  </UserButton.MenuItems>
+);
+
+/**
  * The signed in user's menu. In the header it's the avatar; at the bottom of the
  * sidebar it's a row with the name. Clerk's own data, so nothing is copied to ours.
  */
@@ -51,7 +67,9 @@ export function AccountMenu({ variant }: { variant: "header" | "sidebar" }) {
       <>
         <ClerkLoading>{placeholder}</ClerkLoading>
         <ClerkLoaded>
-          <UserButton appearance={{ elements: header }} />
+          <UserButton appearance={{ elements: header }}>
+            {menuItems}
+          </UserButton>
         </ClerkLoaded>
       </>
     );
@@ -68,7 +86,9 @@ export function AccountMenu({ variant }: { variant: "header" | "sidebar" }) {
     <div className="relative">
       <ClerkLoading>{placeholder}</ClerkLoading>
       <ClerkLoaded>
-        <UserButton showName appearance={{ elements: sidebar }} />
+        <UserButton showName appearance={{ elements: sidebar }}>
+          {menuItems}
+        </UserButton>
         <ChevronsUpDown aria-hidden className="pointer-events-none absolute right-4 top-1/2 size-4.5 -translate-y-1/2 text-ink-muted" strokeWidth={1.75} />
       </ClerkLoaded>
     </div>

@@ -12,7 +12,7 @@ import { TeamSwitcher } from "./team-switcher";
  * Reads the session, so it sits inside <Suspense>. The pricing page shows it too, signed in (plan 11).
  * If the plan or usage can't be read, the header shows without the pill, so the page's error state can show.
  */
-export async function StudioHeader({ active = "studio" }: { active?: "studio" | "pricing" }) {
+export async function StudioHeader({ active = "studio" }: { active?: "studio" | "pricing" | null }) {
   const { workspaceId } = await requireWorkspace();
   const view = await getPlanView(workspaceId).catch((error) => {
     console.error("StudioHeader: couldn't read the plan", error);
@@ -20,7 +20,7 @@ export async function StudioHeader({ active = "studio" }: { active?: "studio" | 
   });
   return (
     <AppHeader
-      active={active}
+      active={active ?? undefined}
       plan={
         view
           ? {

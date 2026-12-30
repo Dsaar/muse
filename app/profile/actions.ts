@@ -9,7 +9,8 @@
 import { after } from "next/server";
 import { z } from "zod";
 import { requireUserId } from "@/lib/auth";
-import { CONFIRM_WORD, deleteAccount as runDeletion, type DeleteAccountResult } from "@/lib/account/delete-account";
+import { CONFIRM_WORD } from "@/lib/account/confirm";
+import { deleteAccount as runDeletion, type DeleteAccountResult } from "@/lib/account/delete-account";
 
 const deleteAccountInput = z.object({ confirm: z.literal(CONFIRM_WORD) });
 
