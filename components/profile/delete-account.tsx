@@ -63,7 +63,10 @@ export function DeleteAccountPanel() {
         const answer = await deleteAccount({ confirm: typed.trim() });
         if (answer.kind === "deleted") {
           setMessage("Your account is deleted. Signing you out…");
-          await clerk.signOut({ redirectUrl: "/sign-in" });
+          // Deleting the user ended their session in Clerk too, and signOut() then never settles
+          // (plan 13): give it 3 s to clear what's left, then go. The proxy sees no session either way.
+          await Promise.race([clerk.signOut().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 3000))]);
+          window.location.assign("/sign-in");
           return;
         }
         setMessage(explain(answer));
