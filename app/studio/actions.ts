@@ -18,7 +18,9 @@ import { requireUserId, requireWorkspace, type Session } from "@/lib/auth";
 import { CloudinaryUnavailableError } from "@/lib/cloudinary/http";
 import { findUpload, signUpload, uploadPublicId, type UploadTicket } from "@/lib/cloudinary/uploads";
 import { chatTitle, createChatWithUpload } from "@/lib/data/chats";
+import { isAccountClosing, purgeChat, softDeleteChat } from "@/lib/data/deletion";
 import { setHeadline } from "@/lib/data/headlines";
+import { AccountClosingError } from "@/lib/data/identity";
 import { readyFacts, startRead } from "@/lib/data/product-reads";
 import { cleanHeadline } from "@/lib/actions/presentation";
 import { getEntitlements, nextPeriodStart, type Entitlements } from "@/lib/entitlements";
@@ -36,6 +38,8 @@ import { editKinds, editRules, hasWords, PROMPT_MAX_LENGTH } from "@/lib/studio/
  */
 export async function startUpload(): Promise<UploadTicket> {
   const userId = await requireUserId();
+  // Once an account deletion has listed the folder, nothing new may land in it (plan 13).
+  if (await isAccountClosing(userId)) throw new AccountClosingError();
   return signUpload(userId);
 }
 
@@ -61,6 +65,19 @@ function planRefusal(entitlements: Entitlements, variations = 1): string | null 
   if (entitlements.plan === "none") return noPlanMessage(entitlements.canBuy === "team");
   if (variations > entitlements.maxVariations) return tooManyVariationsMessage(entitlements.maxVariations);
   return null;
+}
+
+/** What a press answers once its person asked to delete their account (plan 13). */
+const closingMessage = "This account is being deleted.";
+
+/** Runs a write, turning the closing account guard (ensureActor) into a refusal. */
+async function unlessClosing<T>(write: () => Promise<T>): Promise<T | "closing"> {
+  try {
+    return await write();
+  } catch (error) {
+    if (error instanceof AccountClosingError) return "closing";
+    throw error;
+  }
 }
 
 /** The words for a refusal the queue gave: not enough left, or a chat past the plan's history. */
@@ -92,6 +109,8 @@ export async function readProduct(input: unknown): Promise<{ ok: boolean }> {
   const userId = await requireUserId();
   const parsed = readProductInput.safeParse(input);
   if (!parsed.success) return { ok: false };
+
+  if (await isAccountClosing(userId)) return { ok: false };
 
   const publicId = uploadPublicId(userId, parsed.data.uploadId);
   const readId = await startRead(userId, publicId);
@@ -133,7 +152,7 @@ export async function createChat(input: unknown): Promise<CreateChatProblem> {
       : { error: "That photo can't be used. Upload a JPG, PNG or WebP up to 10 MB.", startOver: true };
   }
 
-  const created = await createChatWithUpload(payer, {
+  const created = await unlessClosing(async () => createChatWithUpload(payer, {
     upload: found.upload,
     // An empty prompt takes its title from the product read, if it's ready.
     title: chatTitle(prompt, prompt ? null : await readyFacts(userId, found.upload.publicId)),
@@ -141,7 +160,8 @@ export async function createChat(input: unknown): Promise<CreateChatProblem> {
     prompt,
     variations,
     idempotencyKey,
-  });
+  }));
+  if (created === "closing") return { error: closingMessage, startOver: false };
   // The same photo already opened a chat in the workspace this user just left.
   if (created.kind === "elsewhere") return { error: "That photo is already in a chat in another workspace. Upload it again.", startOver: true };
   if (created.kind === "no_credits") return { error: queueRefusal(created, entitlements), startOver: false };
@@ -173,7 +193,8 @@ export async function sendPrompt(input: unknown): Promise<ChatActionResult> {
   const refused = planRefusal(entitlements, parsed.data.variations);
   if (refused) return { ok: false, error: refused };
 
-  const result = await queuePrompt(payer, parsed.data);
+  const result = await unlessClosing(() => queuePrompt(payer, parsed.data));
+  if (result === "closing") return { ok: false, error: closingMessage };
   if (result.kind === "not_found") return { ok: false, error: "This chat isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for these variations to finish." };
   if (result.kind === "no_credits" || result.kind === "too_old") return { ok: false, error: queueRefusal(result, entitlements) };
@@ -223,7 +244,8 @@ export async function sendEdit(input: unknown): Promise<ChatActionResult> {
   const refused = planRefusal(entitlements);
   if (refused) return { ok: false, error: refused };
 
-  const result = await queueEdit(payer, parsed.data);
+  const result = await unlessClosing(() => queueEdit(payer, parsed.data));
+  if (result === "closing") return { ok: false, error: closingMessage };
   if (result.kind === "not_found") return { ok: false, error: "That version isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for the current images to finish." };
   if (result.kind === "no_credits" || result.kind === "too_old") return { ok: false, error: queueRefusal(result, entitlements) };
@@ -248,7 +270,8 @@ export async function makeFill(input: unknown): Promise<ChatActionResult> {
   const refused = planRefusal(entitlements);
   if (refused) return { ok: false, error: refused };
 
-  const result = await queueFill(payer, parsed.data);
+  const result = await unlessClosing(() => queueFill(payer, parsed.data));
+  if (result === "closing") return { ok: false, error: closingMessage };
   if (result.kind === "not_found") return { ok: false, error: "That version isn't available anymore." };
   if (result.kind === "busy") return { ok: false, error: "Wait for the current images to finish." };
   if (result.kind === "no_credits" || result.kind === "too_old") return { ok: false, error: queueRefusal(result, entitlements) };
@@ -292,13 +315,41 @@ export async function retryGeneration(input: unknown): Promise<ChatActionResult>
   const refused = planRefusal(entitlements);
   if (refused) return { ok: false, error: refused };
 
-  const result = await queueRetry(payer, parsed.data);
+  const result = await unlessClosing(() => queueRetry(payer, parsed.data));
+  if (result === "closing") return { ok: false, error: closingMessage };
   if (result.kind === "not_found") return { ok: false, error: "That variation isn't available anymore." };
   if (result.kind === "not_failed") return { ok: false, error: "Only a failed variation can be retried." };
   if (result.kind === "no_credits" || result.kind === "too_old") return { ok: false, error: queueRefusal(result, entitlements) };
   if (result.kind === "queued") {
     const generationId = result.generationId;
     after(() => runJob(session.workspaceId, generationId).catch((error) => console.error(`[job ${generationId}] runner crashed`, error)));
+  }
+
+  refresh();
+  return { ok: true };
+}
+
+const deleteChatInput = z.object({ chatId: z.uuid() });
+
+/**
+ * Deletes a chat of the open workspace (plan 13): hidden at once for everyone in it, then
+ * its images and rows are purged after the response, or by npm run sweep once its last job
+ * finishes. In a team, only the person who started it or a team admin may. Generations it
+ * used stay spent. Already gone counts as done, so a double click is harmless.
+ */
+export async function deleteChat(input: unknown): Promise<ChatActionResult> {
+  const session = await requireWorkspace();
+  const parsed = deleteChatInput.safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Couldn't delete that chat." };
+  const { chatId } = parsed.data;
+
+  const result = await softDeleteChat(session, chatId);
+  if (result === "not_allowed") return { ok: false, error: "Only the person who started this chat or a team admin can delete it." };
+  if (result === "deleted") {
+    // After the response and the commit (invariant 5). A failure or a running job leaves it for the sweep.
+    after(() =>
+      purgeChat(session.workspaceId, chatId).catch((error) => console.error(`[chat ${chatId}] purge failed; npm run sweep tries again`, error)),
+    );
   }
 
   refresh();
