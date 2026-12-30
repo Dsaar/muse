@@ -24,6 +24,7 @@
     "check:teams": "tsx scripts/check-teams.ts",
     "check:billing": "tsx scripts/check-billing.ts",
     "check:credits": "tsx scripts/check-credits.ts",
+    "check:deletion": "tsx scripts/check-deletion.ts",
     "audit:credits": "tsx scripts/audit-credits.ts"
   },
   "dependencies": {
