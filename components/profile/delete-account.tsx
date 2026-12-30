@@ -66,6 +66,8 @@ export function DeleteAccountPanel() {
           // Deleting the user ended their session in Clerk too, and signOut() then never settles
           // (plan 13): give it 3 s to clear what's left, then go. The proxy sees no session either way.
           await Promise.race([clerk.signOut().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 3000))]);
+          // A full load on purpose, so Clerk's client starts again with no session (a client-side push would keep the dead one).
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
           window.location.assign("/sign-in");
           return;
         }
