@@ -23,9 +23,9 @@ export default function StudioLayout({ children }: LayoutProps<"/studio">) {
   // an error thrown in a layout would skip it. The session check's redirect isn't caught.
   // The open workspace's chats only: switching team changes the session, and the switcher then reloads /studio.
   // Without full history, only those active in the last 30 days (plan 12).
-  const chats = requireWorkspace().then(async ({ workspaceId }) =>
+  const chats = requireWorkspace().then(async (session) =>
     getEntitlements()
-      .then((entitlements) => listChats(workspaceId, entitlements.historyCutoff))
+      .then((entitlements) => listChats(session.workspaceId, entitlements.historyCutoff, session))
       .catch(() => null),
   );
 

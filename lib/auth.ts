@@ -20,6 +20,8 @@ export type Session = {
   /** Where their data lives: the open team's Clerk organization id, or their own user id for Personal. */
   workspaceId: string;
   isTeam: boolean;
+  /** A team admin (Clerk's default org:admin role). False in Personal (plan 13). */
+  isAdmin: boolean;
 };
 
 /**
@@ -31,6 +33,6 @@ export type Session = {
  * comes from the browser, a URL or a form.
  */
 export async function requireWorkspace(): Promise<Session> {
-  const { userId, orgId } = await auth.protect();
-  return { userId, workspaceId: orgId ?? userId, isTeam: Boolean(orgId) };
+  const { userId, orgId, orgRole } = await auth.protect();
+  return { userId, workspaceId: orgId ?? userId, isTeam: Boolean(orgId), isAdmin: Boolean(orgId) && orgRole === "org:admin" };
 }

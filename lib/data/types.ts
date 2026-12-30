@@ -80,9 +80,16 @@ export type Message = {
   generations: Generation[];
 };
 
-export type ChatSummary = { id: string; title: string; thumb: ImageRef; updatedAt: Date };
+export type ChatSummary = {
+  id: string;
+  title: string;
+  thumb: ImageRef;
+  updatedAt: Date;
+  /** Whether the viewer may delete it: their own, or any as a team admin (plan 13). */
+  canDelete: boolean;
+};
 
-export type Chat = ChatSummary & {
+export type Chat = Omit<ChatSummary, "canDelete"> & {
   /** The uploaded product photo. */
   product: ImageRef;
   selectedAssetId: string | null;

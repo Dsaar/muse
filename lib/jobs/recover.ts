@@ -49,6 +49,17 @@ export async function resumeStuck(workspaceId: string, messageId: string): Promi
   return stuck.length;
 }
 
+/** Recovers the stuck jobs of one workspace, like a Personal workspace being deleted (plan 13). */
+export async function resumeStuckIn(workspaceId: string): Promise<number> {
+  const jobs = await db.orm.public.Generation.where({ workspaceId })
+    .where((g) => g.status.in(["queued", "running"]))
+    .all();
+  const now = Date.now();
+  const stuck = jobs.filter((job) => isStuck(job, now));
+  await Promise.all(stuck.map(recover));
+  return stuck.length;
+}
+
 /** Recovers every stuck job, in every workspace (npm run sweep). Stale product reads are failed by failStaleReads. */
 export async function sweepStuck(): Promise<number> {
   const jobs = await db.orm.public.Generation.where((g) => g.status.in(["queued", "running"])).all();

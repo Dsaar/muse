@@ -18,6 +18,7 @@ import { nextPeriodStart, periodStart, type Entitlements } from "@/lib/entitleme
 import { generationsLeft } from "@/lib/jobs/credits";
 import { downloadName } from "@/lib/actions/presentation";
 import { lineageIn, versionLabel } from "@/lib/studio/versions";
+import { canDeleteChat, type Deleter } from "./deletion";
 import { assetImages, downloadUrl, formatViews } from "./images";
 import type { Asset, Chat, ChatSummary, FillState, Format, Generation, GenerationStatus, Message, MessageKind, MessageStatus, Usage } from "./types";
 
@@ -68,11 +69,14 @@ function productImages(upload: StoredAsset) {
   return assetImages(upload, "Product photo");
 }
 
+/** Who is looking at the list, for each chat's Delete (plan 13). */
+type Viewer = Pick<Deleter, "userId" | "isTeam" | "isAdmin">;
+
 /**
  * The workspace's chats, most recently active first. Deleted chats are gone at once.
  * Without full history (plan 12), only chats active since the cutoff: older ones stay saved.
  */
-export async function listChats(workspaceId: string, historyCutoff: Date | null): Promise<ChatSummary[]> {
+export async function listChats(workspaceId: string, historyCutoff: Date | null, viewer: Viewer): Promise<ChatSummary[]> {
   await io();
   const live = db.orm.public.Chat.where({ workspaceId }).where((c) => c.deletedAt.isNull());
   const shown = historyCutoff ? live.where((c) => c.lastActivityAt.gte(historyCutoff)) : live;
@@ -82,9 +86,9 @@ export async function listChats(workspaceId: string, historyCutoff: Date | null)
     .all();
 
   // Every chat is created with its product photo in one transaction, so `upload` is always there.
-  return chats.flatMap(({ id, title, lastActivityAt, assets }) => {
+  return chats.flatMap(({ id, title, userId, lastActivityAt, assets }) => {
     const upload = assets[0];
-    return upload ? [{ id, title, thumb: productImages(upload).thumb, updatedAt: lastActivityAt }] : [];
+    return upload ? [{ id, title, thumb: productImages(upload).thumb, updatedAt: lastActivityAt, canDelete: canDeleteChat(viewer, userId) }] : [];
   });
 }
 

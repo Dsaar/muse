@@ -127,3 +127,36 @@ export async function destroyImage(publicId: string, type: "authenticated" | "up
   const result = (answer.body as { result?: unknown } | null)?.result;
   return typeof result === "string" ? result : `HTTP ${answer.status}`;
 }
+
+/** One page of the Admin API's resource list: only the ids are read (invariant 9). */
+const resourceListSchema = z.object({
+  resources: z.array(z.object({ public_id: z.string() })),
+  next_cursor: z.string().optional(),
+});
+
+/** At most this many pages of 500 (10,000 photos), so a bad cursor can't loop forever. */
+const MAX_LIST_PAGES = 20;
+
+/**
+ * Every photo in the user's upload folder (uploads/<userId>/), including ones that never
+ * became a chat (plan 13, account deletion). Admin API GETs: one per 500 photos, each
+ * with a timeout and one retry (lib/cloudinary/http.ts). Throws when Cloudinary can't
+ * answer or answers something else, so the caller stops and can try again.
+ */
+export async function listUploads(userId: string): Promise<string[]> {
+  const prefix = `${uploadFolder(userId)}/`;
+  const ids: string[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_LIST_PAGES; page++) {
+    const query = new URLSearchParams({ prefix, max_results: "500" });
+    if (cursor) query.set("next_cursor", cursor);
+    const answer = await adminGet(`/resources/image/authenticated?${query}`);
+    if (answer.status !== 200) throw new Error(`Cloudinary listed uploads with HTTP ${answer.status}.`);
+    const parsed = resourceListSchema.parse(answer.body);
+    // The prefix also matches uploads/<userId>_other/…, so keep only this exact folder.
+    ids.push(...parsed.resources.map((r) => r.public_id).filter((id) => id.startsWith(prefix)));
+    cursor = parsed.next_cursor;
+    if (!cursor) return ids;
+  }
+  throw new Error(`More than ${MAX_LIST_PAGES} pages of uploads for ${userId}.`);
+}

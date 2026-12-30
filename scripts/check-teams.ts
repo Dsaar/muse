@@ -117,7 +117,7 @@ async function main() {
     );
 
     // 2. B, a member, sees it in the team, opens it and polls it.
-    const bList = await listChats(TEAM, null);
+    const bList = await listChats(TEAM, null, { userId: USER_B, isTeam: true, isAdmin: false });
     const opened = await getChat(TEAM, team.chatId);
     const bChat = opened === "too_old" ? null : opened;
     const firstMessage = bChat?.messages[0];
