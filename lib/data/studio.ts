@@ -92,6 +92,15 @@ export async function listChats(workspaceId: string, historyCutoff: Date | null,
   });
 }
 
+/** A live chat's title and creator, for the older chat note's Delete (plan 13). Null when it isn't the workspace's. */
+export async function chatHeader(workspaceId: string, chatId: string): Promise<{ title: string; userId: string } | null> {
+  await io();
+  const chat = await db.orm.public.Chat.where({ id: chatId, workspaceId })
+    .where((c) => c.deletedAt.isNull())
+    .first();
+  return chat ? { title: chat.title, userId: chat.userId } : null;
+}
+
 /**
  * One chat with its messages, or null when it doesn't exist, is deleted, or is in another
  * workspace. "too_old" when it's this workspace's but older than the plan's history

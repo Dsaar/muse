@@ -37,7 +37,11 @@ export function Dialog({ open, onClose, title, side = "left", className, childre
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      // React passes a nested dialog's close event up the component tree, so a confirm
+      // opened from inside this one would close it too (plan 13). Only its own close counts.
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
       onClick={(event) => {
         // A click on the dialog itself, not its content, is a click on the backdrop.
         if (event.target === event.currentTarget) onClose();

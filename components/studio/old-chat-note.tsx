@@ -3,15 +3,16 @@ import { UpgradeButton } from "@/components/billing/upgrade-button";
 import { ButtonLink } from "@/components/ui/button";
 import { CornerFrame } from "@/components/ui/corner-frame";
 import { Panel } from "@/components/ui/panel";
+import { DeleteChatButton } from "./chat-options";
 import type { PlanView } from "@/lib/data/types";
 import { HISTORY_DAYS, plans } from "@/lib/plans";
 
 /**
  * A chat of this workspace older than the plan's history (plan 12). It's kept, and comes
  * back on upgrade. Only shown after the workspace check found the chat, so another
- * workspace's chat is still "Chat not found".
+ * workspace's chat is still "Chat not found". It can still be deleted.
  */
-export function OldChatNote({ plan }: { plan: PlanView }) {
+export function OldChatNote({ plan, chat }: { plan: PlanView; chat?: { id: string; title: string; canDelete: boolean } }) {
   const upgrade = plan.canBuy === "team" ? `Subscribe to ${plans.team.name}` : `Upgrade to ${plans.pro.name}`;
   return (
     <Panel label="Older chat" inset="frame" className="md:col-span-2 md:min-h-0">
@@ -29,6 +30,8 @@ export function OldChatNote({ plan }: { plan: PlanView }) {
           <ButtonLink href="/studio" variant="ghost" icon={Plus}>
             New chat
           </ButtonLink>
+          {/* Deleting isn't limited by the plan's history: only presses are (plan 13). */}
+          {chat?.canDelete ? <DeleteChatButton chatId={chat.id} title={chat.title} /> : null}
         </div>
       </CornerFrame>
     </Panel>

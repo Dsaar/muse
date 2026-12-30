@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
-import { Ellipsis } from "lucide-react";
 import { cn } from "@/components/ui/cn";
-import { IconButton } from "@/components/ui/icon-button";
 import { ImageTile } from "@/components/ui/image-tile";
+import { ChatOptions } from "./chat-options";
 import { useChats } from "./chats-context";
 import { LocalTime } from "./local-time";
 
@@ -46,14 +45,7 @@ export function ChatList({ onNavigate }: { onNavigate?: () => void }) {
                 <LocalTime date={chat.updatedAt} className="font-mono text-code text-ink-muted" />
               </span>
             </Link>
-            <IconButton
-              tone="bare"
-              icon={Ellipsis}
-              label={`Options for ${chat.title}`}
-              title="Rename and delete come later"
-              disabled
-              className="absolute right-0 top-1/2 -translate-y-1/2"
-            />
+            <ChatOptions chatId={chat.id} title={chat.title} canDelete={chat.canDelete} className="absolute right-0 top-1/2 -translate-y-1/2" />
           </li>
         );
       })}
